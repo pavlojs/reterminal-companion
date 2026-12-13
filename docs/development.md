@@ -97,6 +97,12 @@ battery gone flat in the middle of a write leaves the old file or the new
 one. The folder can be deleted: books are converted again when opened
 (places, bookmarks and statistics go with it). Formats are in `booklib.h`.
 
+Notes keeps the voice notes that wait for speech to text in `.sticky/voice/`:
+`<unix time>-<n>.wav`, 16 kHz mono PCM with a 44-byte header, oldest first by
+name. Each is written as `.tmp` and renamed when whole, and removed once its
+words are kept. Which failures wait, the backoff, the names and the header are
+in `voicequeue.h`, tested on a computer by `firmware/test/voicequeue/run.sh`.
+
 ## Flash layout and software updates
 
 The 32 MB flash is laid out by `firmware/sticky-os/partitions.csv` (the build

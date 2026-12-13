@@ -2789,7 +2789,8 @@ static void drawNotes(const char *busy = nullptr) {
     textRightEdge -= textW(&FreeSans12pt7b, page) + 16;
   }
   const GFXfont *font = busy ? &FreeSansBold12pt7b : &FreeSans12pt7b;
-  String said = busy ? String(busy) : notesSay.length() ? notesSay : String(T(S_NOTES_HINT));
+  int queued = notesQueued();  // recordings waiting on the card, when nothing else needs saying
+  String said = busy ? String(busy) : notesSay.length() ? notesSay : queued > 0 ? TP(S_N_QUEUE_N, queued) : String(T(S_NOTES_HINT));
   int width = textRightEdge - 30;
   if (textW(font, said.c_str()) <= width) return text(30, stripY + 34, font, said.c_str());
   // Too long for one line (portrait's strip is narrow): two smaller lines.
@@ -6222,8 +6223,22 @@ static void typeNote() {
 // A voice note: record, show what's happening, hand the words to the AI.
 // byTouch: started from the microphone button, so a second tap stops it;
 // otherwise OK is being held and letting go stops it.
+// A voice note on its way. Speech to text and the AI run on their own task;
+// the loop finishes it (notesFinish). With a card in, the recording is kept
+// on it first: what can't go now (no WiFi, another one going out) waits
+// there (notesQueueTick). False, and `say` for the screen, when it isn't
+// going out now.
+static bool voiceNoteSend(int16_t *pcm, size_t samples, String &say) {
+  String why, queued;
+  bool kept = notesQueueSave(pcm, samples, queued);
+  if (netUp() && notesStart(JOB_NOTE, pcm, samples, "", why, queued)) return true;
+  if (!netUp()) free(pcm);  // notesStart frees it itself when it refuses
+  say = kept ? T(S_N_QUEUE_SAVED) : !netUp() ? T(S_N_QUEUE_NO_CARD) : why;
+  return false;
+}
+
 static void voiceNote(bool byTouch = false) {
-  if (notesBusy()) {  // the last one is still on the network
+  if (notesBusy() && !cardIn()) {  // the last one is still on the network, and this one couldn't wait on a card
     app = APP_NOTES;
     screen = SCREEN_APP;
     notesSay = T(notesPending() ? S_NOTE_STILL_WORKING : S_NOTE_STILL_FINISHING);
@@ -6258,16 +6273,16 @@ static void voiceNote(bool byTouch = false) {
     render(false);
     return;
   }
-  String why;  // speech to text and the AI run on their own task; the loop finishes it (notesFinish)
-  if (!netUp()) free(pcm), notesSay = T(S_NO_WIFI_SPEECH);
-  else if (!notesStart(JOB_NOTE, pcm, samples, "", why)) notesSay = why;
+  voiceNoteSend(pcm, samples, notesSay);
   voiceBusy = notesBusy();
   notesPage = 0;
   render(false);
 }
 
-// The loop, every pass: a note's network part has finished, so apply it and show it.
+// The loop, every pass: a note's network part has finished, so apply it and
+// show it; and a recording waiting on the card goes out when it can.
 static void notesPoll() {
+  notesQueueTick();
   voiceBusy = notesListening || recipeListening || notesBusy();
   String say, heard, raw;
   NotesJob kind;
@@ -6818,9 +6833,8 @@ static void devCommands() {
       int16_t *pcm = nullptr;
       size_t samples = micRecord([] { return (int32_t)(millis() - until) < 0; }, &pcm);
       listenHint = nullptr;
-      String why;
       if (!samples) notesSay = micError(), Serial.printf("voice: %s\n", notesSay.c_str());
-      else if (!notesStart(JOB_NOTE, pcm, samples, "", why)) notesSay = why, Serial.printf("voice: %s\n", why.c_str());
+      else if (!voiceNoteSend(pcm, samples, notesSay)) Serial.printf("voice: %s\n", notesSay.c_str());  // the button's way
       else serialVoice = true, Serial.println("voice: sent, thinking");  // "voice: <its answer>" when it's done
       render(false);
     } else if (line == "recipe test") {  // the recipe parser against good and broken replies

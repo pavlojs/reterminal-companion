@@ -57,7 +57,15 @@ static inline bool notesJobIsRecipe(NotesJob k) { return k == JOB_RECIPE_VOICE |
 void notesWorkerBegin();  // in setup(), once: the task that does the network part
 // Starts one. `pcm` (from micRecord) is handed over: the job frees it.
 // False, and `why` for the screen, when the last one is still finishing.
-bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why);
+// `queued`: the recording's copy on the card (notesQueueSave), settled when the job ends.
+bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, const String &queued = String());
+
+// Voice notes wait on the microSD card (.sticky/voice) when they can't be
+// turned into text at once: saved before they're sent, removed once their
+// words are kept, sent again when the network, the key or the credit is back.
+bool notesQueueSave(const int16_t *pcm, size_t samples, String &path);  // the loop; false without a card, or when it can't be written
+void notesQueueTick();  // the loop, every pass: the oldest waiting recording goes out when the AI is free and reachable
+int notesQueued();      // recordings waiting on the card, as last counted (0 without a card)
 // A game's request (Quiz, Adventure): the AI answers `input` under
 // `instructions` as strict JSON (`schema`, called `name`), waiting `waitMs`
 // at most. It comes back as a recipe does: `say` is why it failed ("" when

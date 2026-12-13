@@ -142,6 +142,11 @@ S(S_N_RECIPE_NOT_RECIPE, "The AI's answer wasn't a recipe. Try again.")
 S(S_N_RECIPE_CANT, "The AI couldn't make a recipe of that. Try saying a dish.")
 S(S_N_RECIPE_EMPTY, "The AI's recipe had no ingredients or steps. Try again.")
 S(S_N_STILL_FINISHING, "Still finishing the last one. Try again in a moment.")
+S(S_N_QUEUE_SAVED, "Saved on the card: it goes out as soon as it can.")  // Notes: a voice note kept on the microSD card for later
+S(S_N_QUEUE_NO_CARD, "No WiFi, and without a microSD card the recording can't wait.")
+S(S_N_QUEUE_KEPT, "%s The recording waits on the card.")  // after why it failed
+S(S_N_QUEUE_REFUSED, "%s The recording stays on the card until the settings change.")  // after why the service refused it
+S(S_N_QUEUE_N, "%ld recording waits on the card|%ld recordings wait on the card")  // plural forms; Notes, the strip
 S(S_N_STILL_FINISHING_REQUEST, "Still finishing the last request. Try again in a moment.")  // a game's request
 S(S_N_NO_MEMORY_RESTART, "Out of memory. Restart the board.")
 

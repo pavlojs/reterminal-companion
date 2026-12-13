@@ -363,6 +363,15 @@ Controls inside an app:
   item is open); a task it ticked or opened again gets an outlined *DONE* or
   *OPEN* pill. The pills go when you leave Notes or after two minutes, and
   the next answer replaces them (they are never saved).
+- **With a microSD card in, a voice note waits on the card** when it can't
+  be turned into text now: no WiFi, no key, no credit, a limit, the service
+  down, or another note still going out (you can record while one is). Each
+  recording is kept on the card before it's sent, in `.sticky/voice/`, and
+  goes out by itself once that has passed: 30 seconds after a failure, then
+  every 5 minutes from the fourth in a row. It's removed once its words are
+  in the list, when nothing was heard, or when you cancel. One the service
+  refused stays until the settings change. Until then the strip says how
+  many wait. Without a card, a note recorded with no WiFi is lost, as before.
 - **Weather:** tap a day for its hours (see the table). In portrait, swipe
   up / down for later and earlier hours.
 - **Quote:** *New quote*, OK or a swipe up for another (in full screen, OK or

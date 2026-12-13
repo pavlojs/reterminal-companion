@@ -4,11 +4,16 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <WiFiClientSecure.h>
+#include <dirent.h>
+#include <sys/stat.h>
+
+#include <algorithm>
 
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "freertos/idf_additions.h"
 
+#include "card.h"
 #include "config.h"
 #include "glyphs.h"
 #include "i18n.h"
@@ -17,6 +22,7 @@
 #include "pins.h"
 #include "recipes.h"
 #include "settings.h"
+#include "voicequeue.h"
 
 // An error reply for the log: its first n characters, with any API key in it
 // ("Incorrect API key provided: sk-proj-abc...xyz") cut to "sk-...", so a
@@ -290,7 +296,10 @@ static String failure(int code, const String &reply) {
 }
 
 // Speech to text, on the job's task: true and the words, or false and why.
-static bool hear(const int16_t *pcm, size_t samples, String &heard, String &error) {
+// `code`: the HTTP status, or 0 when it never got an answer to go by (no key,
+// no WiFi, no memory, a reply that isn't speech to text): what voiceRetryable() reads.
+static bool hear(const int16_t *pcm, size_t samples, String &heard, String &error, int &code) {
+  code = 0;
   if (!notesAiConfigured()) return error = T(S_N_VOICE_NO_KEY), false;
   if (!netUp()) return error = T(S_N_VOICE_NO_WIFI), false;
   static const char *BOUNDARY = "----stickynote5d1e";
@@ -307,18 +316,14 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
   uint8_t *p = body;
   memcpy(p, head.c_str(), head.length());
   p += head.length();
-  auto u32 = [&](int at, uint32_t v) { for (int i = 0; i < 4; i++) p[at + i] = v >> (8 * i); };
-  auto u16 = [&](int at, uint16_t v) { p[at] = v; p[at + 1] = v >> 8; };
-  memcpy(p, "RIFF", 4); u32(4, 36 + pcmBytes); memcpy(p + 8, "WAVEfmt ", 8);
-  u32(16, 16); u16(20, 1); u16(22, 1); u32(24, RATE); u32(28, RATE * 2); u16(32, 2); u16(34, 16);
-  memcpy(p + 36, "data", 4); u32(40, pcmBytes);
+  voiceWavHeader(p, samples, RATE);
   p += 44;
   memcpy(p, pcm, pcmBytes);
   memcpy(p + pcmBytes, tail.c_str(), tail.length());
 
   uint32_t start = millis();
   String reply;
-  int code = post("/v1/audio/transcriptions", String("multipart/form-data; boundary=") + BOUNDARY, body, len, reply);
+  code = post("/v1/audio/transcriptions", String("multipart/form-data; boundary=") + BOUNDARY, body, len, reply);
   free(body);
   if (code != 200) {
     error = failure(code, reply);
@@ -327,6 +332,7 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
   }
   if (reply.indexOf("\"text\"") < 0) {  // a 200 that isn't speech to text (a captive portal, a wrong server)
     Serial.printf("notes: speech to text sent no text: %s\n", logSafe(reply, 80).c_str());
+    code = 0;  // no answer to go by: like no network, it may pass
     return error = capFirst(TF(S_N_VOICE_NOT_STT, viaRelay() ? T(S_N_SVC_RELAY) : aiName().c_str())), false;
   }
   heard = jsonString(reply, "text");
@@ -501,6 +507,8 @@ static struct {
   uint32_t gen;
   int code;
   bool heardOk;
+  int sttCode;    // speech to text's answer (hear()), for the card's copy
+  String queued;  // the recording's copy on the card, "" when there's none
 } job;
 enum : uint8_t { J_IDLE, J_RUNNING, J_DONE };
 static volatile uint8_t jobState = J_IDLE;
@@ -512,7 +520,8 @@ static void workerTask(void *) {
     if (jobState != J_RUNNING) continue;
     bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME;
     job.heardOk = typed;
-    if (!typed) job.heardOk = hear(job.pcm, job.samples, job.heard, job.error);
+    job.sttCode = 200;
+    if (!typed) job.heardOk = hear(job.pcm, job.samples, job.heard, job.error, job.sttCode);
     free(job.pcm);
     job.pcm = nullptr;
     job.code = 0;
@@ -548,7 +557,7 @@ void notesWorkerBegin() {
   }
 }
 
-bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why) {
+bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, const String &queued) {
   if (!worker || jobState == J_RUNNING) {
     free(pcm);
     why = T(worker ? S_N_STILL_FINISHING : S_N_NO_MEMORY_RESTART);
@@ -557,6 +566,7 @@ bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed
   job.kind = kind;
   job.pcm = pcm;
   job.samples = samples;
+  job.queued = queued;
   job.heard = kind == JOB_TYPED || kind == JOB_RECIPE_TYPED ? typed : String();
   job.list = kind == JOB_DICTATE || notesJobIsRecipe(kind) ? String() : listText();
   job.gen = listGen;
@@ -576,6 +586,7 @@ bool notesStartGame(const char *name, const String &instructions, const String &
   job.kind = JOB_GAME;
   job.pcm = nullptr;
   job.samples = 0;
+  job.queued = "";
   job.heard = input;
   job.list = "";
   job.instructions = instructions;
@@ -596,10 +607,138 @@ bool notesPending() { return jobState != J_IDLE && !cancelled; }
 bool notesBusy() { return jobState == J_RUNNING; }
 uint32_t notesStackFree() { return worker ? uxTaskGetStackHighWaterMark(worker) : 0; }
 
+// ---------------------------------------------------------------- the voice queue
+
+static const char *const VOICE_DIR = CARD_ROOT "/.sticky/voice";
+static std::vector<String> waiting;  // the recordings in VOICE_DIR, oldest first, as last counted
+static unsigned waitingCard = ~0u;   // the card (cardGeneration()) `waiting` was counted on
+static std::vector<String> refused;  // the service refused these: left alone until the settings change
+static uint32_t refusedGen;          // the settings (cfg::generation()) they were refused under
+static int queueFails;               // failures in a row that may pass (no network, the key, the credit)
+static uint32_t queueFailAt;
+
+// Counts what waits on the card, on the loop. A half-written one (".tmp", the
+// battery gone mid-write) is thrown away.
+static void queueScan() {
+  waiting.clear();
+  waitingCard = cardGeneration();
+  DIR *d = opendir(VOICE_DIR);
+  if (!d) return;
+  while (struct dirent *e = readdir(d)) {
+    if (voiceIsRecording(e->d_name)) waiting.push_back(e->d_name);
+    else if (String(e->d_name).endsWith(".tmp")) remove((String(VOICE_DIR) + "/" + e->d_name).c_str());
+  }
+  closedir(d);
+  std::sort(waiting.begin(), waiting.end());
+}
+
+bool notesQueueSave(const int16_t *pcm, size_t samples, String &path) {
+  path = "";
+  if (!cardIn() || !cardMount()) return false;
+  mkdir(CARD_ROOT "/.sticky", 0777);  // there already: an error nobody needs
+  mkdir(VOICE_DIR, 0777);
+  static unsigned seq;
+  char name[24];
+  voiceName(name, sizeof name, (long)time(nullptr), seq++);
+  String full = String(VOICE_DIR) + "/" + name, tmp = full + ".tmp";
+  FILE *f = fopen(tmp.c_str(), "wb");
+  if (!f) return false;
+  uint8_t h[44];
+  voiceWavHeader(h, samples, RATE);
+  bool ok = fwrite(h, 1, sizeof h, f) == sizeof h && fwrite(pcm, 2, samples, f) == samples;
+  ok = fclose(f) == 0 && ok;
+  if (!ok || rename(tmp.c_str(), full.c_str()) != 0) {  // a full or locked card: nothing half there
+    remove(tmp.c_str());
+    Serial.println("voice: couldn't keep the recording on the card");
+    return false;
+  }
+  if (waitingCard != cardGeneration()) queueScan();
+  else waiting.push_back(name), std::sort(waiting.begin(), waiting.end());
+  Serial.printf("voice: kept %s on the card, %u waiting\n", name, (unsigned)waiting.size());
+  path = full;
+  return true;
+}
+
+int notesQueued() { return cardIn() ? (int)waiting.size() : 0; }
+
+// A recording from the card into PSRAM, as micRecord() leaves one: the samples, 0 when it can't be read.
+static size_t queueRead(const String &full, int16_t **pcm) {
+  *pcm = nullptr;
+  FILE *f = fopen(full.c_str(), "rb");
+  if (!f) return 0;
+  uint8_t h[44];
+  size_t samples = 0;
+  if (fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) {
+    samples = (h[40] | h[41] << 8 | h[42] << 16 | (uint32_t)h[43] << 24) / 2;
+    samples = min(samples, (size_t)RATE * NOTES_MAX_SECONDS);
+  }
+  int16_t *buf = samples ? (int16_t *)heap_caps_malloc(samples * 2, MALLOC_CAP_SPIRAM) : nullptr;
+  if (buf && fread(buf, 2, samples, f) != samples) free(buf), buf = nullptr;
+  fclose(f);
+  *pcm = buf;
+  return buf ? samples : 0;
+}
+
+// The card's copy of the recording that just went out, on the loop: removed
+// once its words are kept, or when nothing was heard or it was cancelled;
+// kept, with the next try further off, when the failure may pass; kept but
+// left alone until the settings change when the service refused it.
+static void queueSettle(bool dropped, String *say) {
+  if (!job.queued.length()) return;
+  String full = job.queued, name = full.substring(full.lastIndexOf('/') + 1);
+  job.queued = "";
+  bool failed = !dropped && !job.heardOk;
+  if (failed && voiceRetryable(job.sttCode)) {
+    queueFails++, queueFailAt = millis();
+    if (say) *say = TF(S_N_QUEUE_KEPT, say->c_str());
+    return;
+  }
+  if (failed && job.sttCode != 200) {  // 200 with no words: nothing was heard, nothing to keep
+    refused.push_back(name);
+    if (say) *say = TF(S_N_QUEUE_REFUSED, say->c_str());
+    return;
+  }
+  if (job.heardOk) queueFails = 0;
+  remove(full.c_str());
+  waiting.erase(std::remove(waiting.begin(), waiting.end(), name), waiting.end());
+}
+
+void notesQueueTick() {
+  if (!worker || jobState != J_IDLE) return;
+  static uint32_t lookedAt;
+  if (lookedAt && millis() - lookedAt < 3000) return;  // the card's switch and the list, every 3 s at most
+  lookedAt = millis();
+  if (cfg::generation() != refusedGen) refusedGen = cfg::generation(), refused.clear(), queueFails = 0;  // new settings: everything may go
+  if (!cardIn()) return;
+  static uint32_t scannedAt;
+  if (waitingCard != cardGeneration() || millis() - scannedAt > 60000) {  // a new card, or once a minute (files put there by other means)
+    if (!cardMount()) return;
+    queueScan();
+    scannedAt = millis();
+  }
+  if (waiting.empty() || !netUp() || !notesAiConfigured()) return;
+  if (queueFails && millis() - queueFailAt < voiceBackoffMs(queueFails)) return;
+  for (const String &name : waiting) {
+    if (std::find(refused.begin(), refused.end(), name) != refused.end()) continue;
+    String full = String(VOICE_DIR) + "/" + name, why;
+    int16_t *pcm;
+    size_t samples = queueRead(full, &pcm);
+    if (!samples) {  // unreadable: nothing to send, ever
+      Serial.printf("voice: %s can't be read, dropped\n", name.c_str());
+      remove(full.c_str());
+      queueScan();
+      return;
+    }
+    Serial.printf("voice: sending %s from the card (%u s)\n", name.c_str(), (unsigned)(samples / RATE));
+    notesStart(JOB_NOTE, pcm, samples, "", why, full);
+    return;
+  }
+}
+
 void notesCancel() {
   if (jobState == J_IDLE) return;
   cancelled = true;
-  if (jobState == J_DONE) jobState = J_IDLE;
+  if (jobState == J_DONE) queueSettle(true, nullptr), jobState = J_IDLE;
   Serial.println("notes: cancelled");
 }
 
@@ -607,6 +746,7 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
   if (jobState != J_DONE) return false;
   __sync_synchronize();
   if (cancelled) {  // nobody's waiting for it
+    queueSettle(true, nullptr);
     jobState = J_IDLE;
     return false;
   }
@@ -619,6 +759,7 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
     if (raw) *raw = job.out;
   }
   else applyAnswer(job.heard, job.code, job.out, job.reply, job.gen == listGen, say);
+  queueSettle(false, &say);
   job.heard = job.list = job.out = job.reply = job.instructions = job.schema = "";
   jobState = J_IDLE;
   return true;
