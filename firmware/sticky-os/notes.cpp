@@ -365,14 +365,20 @@ static String listText() {
   return list;
 }
 
+// Reasoning models take an effort; the older GPT-4 and 3.5 ones refuse the
+// field. A service's provider prefix ("openai/gpt-4o-mini") doesn't count.
+static bool takesEffort(const String &model) {
+  String bare = model.substring(model.lastIndexOf('/') + 1);
+  return !bare.startsWith("gpt-4") && !bare.startsWith("gpt-3");
+}
+
 // The AI's turn, on the job's task: the HTTP status (0: no AI, no WiFi) and its text.
 static int askAi(const String &list, const String &heard, String &out, String &reply) {
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
   String input = "The list now:\n" + (list.length() ? list : String("(empty)\n")) + "\nThe person said: " + heard;
   String model = cfg::str("notes.ai_model");
-  // Reasoning models take an effort; the older GPT-4 and 3.5 ones refuse the field.
-  bool reasons = !model.startsWith("gpt-4") && !model.startsWith("gpt-3");
+  bool reasons = takesEffort(model);
   String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
                 "\"max_output_tokens\":2000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions()) +
                 "\",\"input\":\"" + jsonEscape(input) + "\"}";
@@ -393,7 +399,7 @@ static int askJson(const char *name, const String &instructions, const String &s
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
   String model = cfg::str("notes.ai_model");
-  bool reasons = !model.startsWith("gpt-4") && !model.startsWith("gpt-3");
+  bool reasons = takesEffort(model);
   String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
                 "\"max_output_tokens\":6000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions) +
                 "\",\"text\":{\"format\":{\"type\":\"json_schema\",\"name\":\"" + name + "\",\"strict\":true,\"schema\":" + schema +
