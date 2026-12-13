@@ -6,12 +6,8 @@ A companion firmware for the [Seeed reTerminal Sticky](https://www.seeedstudio.c
 
 ## What this fork adds
 
-Planned, in this order:
-
-- **Voice notes through OpenRouter, with an offline queue.** A recording stays on the board until it has been turned into text: with no Wi-Fi, no key or no credit it waits and goes out later. Speech to text runs on [OpenRouter](https://openrouter.ai/) with your own key, in the board's language. A separate key with a monthly limit is recommended.
-- **A local notes page.** Read, edit and download the notes as Markdown from a browser on the same network.
-- **A homelab and spend screen.** The health of your hosts and services, and AI spend against its limit, from your own MQTT broker.
-- **A morning brief.** Weather, the day's calendar and a short summary prepared by your own automation, on the screen when you wake.
+- **Voice notes through OpenRouter, waiting on the card.** Speech to text runs on [OpenRouter](https://openrouter.ai/) with your own key (`openai.base_url`), in the board's language. With a microSD card in, a recording is kept on the card first and goes out by itself once there's WiFi, a key and credit again. A separate key with a monthly limit is recommended.
+- **The clock as a small dashboard.** Under the time and date: the weather now, the local sensor's temperature and humidity, and how many tasks are open.
 
 Everything Sticky OS already does is described in its [guide](docs/guide.md).
 
