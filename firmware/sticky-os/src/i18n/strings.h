@@ -48,7 +48,9 @@ S(S_SET_UP_WIFI, "Set up WiFi: Settings > WiFi")
 S(S_FMT_WEEKDAY, "%A")  // portrait clock: the day
 S(S_FMT_DATE, "%e %B %Y")  // portrait clock: "13 November 2026"
 S(S_FMT_DATE_FULL, "%A, %e %B %Y")  // landscape clock: "Friday, 13 November 2026", bold 18pt, ~760 px
-S(S_CLOCK_INDOORS, "%s indoors    %.0f%% humidity")  // clock: after the indoor temperature, "C indoors    45% humidity"
+S(S_CLOCK_SENSOR, "Local sensor:")  // clock: before the board's own temperature and humidity
+S(S_CLOCK_INDOORS, "%s    %.0f%% humidity")  // clock: after the local sensor's temperature, "C    45% humidity"
+S(S_CLOCK_TASKS_N, "%ld open task|%ld open tasks")  // plural forms; clock: under the rest, only when there are some
 
 // ---- weather, setup hints, Claude usage
 S(S_SKY_CLEAR, "Clear sky")  // weather: under the temperature, bold 12/18pt

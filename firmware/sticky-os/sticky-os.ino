@@ -1221,6 +1221,40 @@ static void segmentDigit(int x, int y, int w, int h, int t, int digit) {
   if (on & 0x04) canvas->fillRoundRect(x + w - t, y + half + r + 2, t, half - 4, r, INK);
 }
 
+static int openTasks();
+static const char *skyText(int code);
+static void skyIcon(int cx, int cy, int s, int code);
+
+// The clock's rows under the date. The weather now: the sky's icon about a
+// line high, the temperature in bold, and the sky in words when there's room.
+static int weatherNowW(const GFXfont *font, const GFXfont *bold, bool words) {
+  char number[12];
+  snprintf(number, sizeof number, "%.0f", shownTemp(weather.temp));
+  return font->yAdvance + 8 + textW(bold, number) + 13 + textW(bold, tempUnit()) +
+         (words ? 10 + textW(font, skyText(weather.code)) : 0);
+}
+
+static void weatherNow(int x, int y, const GFXfont *font, const GFXfont *bold, bool words) {
+  int s = font->yAdvance;
+  skyIcon(x + s / 2, y - s / 3, s, weather.code);
+  int end = tempText(x + s + 8, y, bold, shownTemp(weather.temp), 0, tempUnit());
+  if (words) text(end + 10, y, font, skyText(weather.code));
+}
+
+// The board's own sensor: "Local sensor: 22.3 °C    52% humidity". `line` gets the words after the number.
+static int sensorW(const GFXfont *font, char *line, size_t n) {
+  snprintf(line, n, T(S_CLOCK_INDOORS), tempUnit(), now.humidity);
+  char number[12];
+  snprintf(number, sizeof number, "%.1f", shownTemp(now.tempC));
+  decimalFix(number);
+  return textW(font, T(S_CLOCK_SENSOR)) + 10 + textW(font, number) + 16 + textW(font, line);
+}
+
+static void sensor(int x, int y, const GFXfont *font, const char *line) {
+  text(x, y, font, T(S_CLOCK_SENSOR));
+  tempText(canvas->getCursorX() + 10, y, font, shownTemp(now.tempC), 1, line);
+}
+
 static void drawClock() {
   // The digits are sized from the width, so they fill either way up.
   const int DW = W * 15 / 100, DH = DW * 7 / 4, TH = DW * 22 / 100, GAP = DW * 18 / 100, COLON = DW * 42 / 100;
@@ -1257,15 +1291,28 @@ static void drawClock() {
     textCentre(W / 2, below + 60, &FreeSansBold18pt7b, line);
   }
 
-  if (now.climate) {
-    const GFXfont *font = TALL ? &FreeSans12pt7b : &FreeSans18pt7b;
-    snprintf(line, sizeof line, T(S_CLOCK_INDOORS), tempUnit(), now.humidity);
-    char number[12];
-    snprintf(number, sizeof number, "%.1f", shownTemp(now.tempC));
-    decimalFix(number);
-    int width = textW(font, number) + 16 + textW(font, line);
-    tempText((W - width) / 2, below + (TALL ? 190 : 124), font, shownTemp(now.tempC), 1, line);
+  // A small dashboard under the date: the weather now, the local sensor, the open
+  // tasks; each only when there is something to show. Portrait stacks them,
+  // landscape puts the weather and the sensor side by side when both are there.
+  bool both = weather.ok && now.climate;
+  bool small = TALL || both;
+  const GFXfont *font = small ? &FreeSans12pt7b : &FreeSans18pt7b, *bold = small ? &FreeSansBold12pt7b : &FreeSansBold18pt7b;
+  int at = below + (TALL ? 190 : 124), step = TALL ? 56 : 40;
+  int wxW = weather.ok ? weatherNowW(font, bold, true) : 0, inW = now.climate ? sensorW(font, line, sizeof line) : 0;
+  if (both && !TALL) {
+    int gap = 48;
+    bool words = wxW + gap + inW <= W - 40;  // a long sky ("Freezing drizzle") gives way first
+    if (!words) wxW = weatherNowW(font, bold, false);
+    int x = (W - (wxW + gap + inW)) / 2;
+    weatherNow(x, at, font, bold, words);
+    sensor(x + wxW + gap, at, font, line);
+    at += step;
+  } else {
+    if (weather.ok) weatherNow((W - wxW) / 2, at, font, bold, true), at += step;
+    if (now.climate) sensor((W - inW) / 2, at, font, line), at += step;
   }
+  int tasks = known ? openTasks() : 0;
+  if (tasks > 0) textCentre(W / 2, at, &FreeSansBold12pt7b, TP(S_CLOCK_TASKS_N, tasks).c_str());
 }
 
 // ---------------------------------------------------------------- weather
