@@ -75,6 +75,8 @@ jobs:
         run: firmware/test/games/run.sh
       - name: Tutor (exercises and lessons, in every language)
         run: firmware/test/tutor7/run.sh
+      - name: Voice queue (which failures wait, the backoff, names, the WAV header)
+        run: firmware/test/voicequeue/run.sh
 
   site:
     runs-on: ubuntu-latest
