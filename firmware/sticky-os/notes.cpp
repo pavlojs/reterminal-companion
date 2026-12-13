@@ -283,7 +283,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
 static String failure(int code, const String &reply) {
   String who = viaRelay() ? String(T(S_N_SVC_RELAY)) : aiName();
   if (code < 0) return netFailText(who.c_str(), code);
-  if (reply.indexOf("insufficient_quota") >= 0) return T(S_N_AI_NO_CREDIT);
+  if (code == 402 || reply.indexOf("insufficient_quota") >= 0) return T(S_N_AI_NO_CREDIT);  // 402: OpenRouter's
   if (reply.indexOf("expired") >= 0 || reply.indexOf("invalid_api_key") >= 0 || code == 401) return T(S_N_AI_KEY_REJECTED);
   if (reply.indexOf("model_not_found") >= 0 || reply.indexOf("does not exist") >= 0) return T(S_N_AI_NO_MODEL);
   return netFailText(viaRelay() ? T(S_N_SVC_RELAY) : T(S_N_SVC_AI), code);
