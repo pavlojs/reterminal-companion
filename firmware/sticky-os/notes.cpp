@@ -214,6 +214,22 @@ void notesTestRelay(const String &host, int port) {
 
 static bool viaRelay() { return testHost.length() || cfg::str("openai.relay_host").length() > 0; }
 
+// Without a relay: OpenAI, or another service that takes the same /v1 paths
+// (openai.base_url, such as https://openrouter.ai/api).
+static String aiBase() {
+  String base = cfg::str("openai.base_url");
+  while (base.endsWith("/")) base.remove(base.length() - 1);
+  return base.length() ? base : String("https://api.openai.com");
+}
+
+// The service's name for the screen: OpenAI, or the host of openai.base_url.
+static String aiName() {
+  String base = cfg::str("openai.base_url");
+  if (!base.length()) return "OpenAI";
+  int from = base.indexOf("://") + 3, to = base.indexOf('/', from);
+  return base.substring(from, to < 0 ? base.length() : to);
+}
+
 // OpenAI's API, straight (checked against the public CAs), or through a
 // relay on your own network (openai.relay_host): an HTTPS server that takes
 // the same paths and passes them on, checked against your own CA (mqtt.ca)
@@ -235,7 +251,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
   http.setConnectTimeout(NET_CONNECT_MS);
   String base = test    ? "https://" + testHost + ":" + testPort
                 : relay ? "https://" + cfg::str("openai.relay_host") + ":" + cfg::num("openai.relay_port")
-                        : String("https://api.openai.com");
+                        : aiBase();
   if (!http.begin(tls, base + path)) return -1;
   if (!test) http.addHeader("Authorization", "Bearer " + cfg::str("openai.api_key"));
   // Which speech-to-text engine the relay uses: OpenAI's, or its own
@@ -265,8 +281,8 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
 
 // What went wrong, in plain words for the screen.
 static String failure(int code, const String &reply) {
-  const char *who = viaRelay() ? T(S_N_SVC_RELAY) : "OpenAI";
-  if (code < 0) return netFailText(who, code);
+  String who = viaRelay() ? String(T(S_N_SVC_RELAY)) : aiName();
+  if (code < 0) return netFailText(who.c_str(), code);
   if (reply.indexOf("insufficient_quota") >= 0) return T(S_N_AI_NO_CREDIT);
   if (reply.indexOf("expired") >= 0 || reply.indexOf("invalid_api_key") >= 0 || code == 401) return T(S_N_AI_KEY_REJECTED);
   if (reply.indexOf("model_not_found") >= 0 || reply.indexOf("does not exist") >= 0) return T(S_N_AI_NO_MODEL);
@@ -311,7 +327,7 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
   }
   if (reply.indexOf("\"text\"") < 0) {  // a 200 that isn't speech to text (a captive portal, a wrong server)
     Serial.printf("notes: speech to text sent no text: %s\n", logSafe(reply, 80).c_str());
-    return error = capFirst(TF(S_N_VOICE_NOT_STT, viaRelay() ? T(S_N_SVC_RELAY) : "OpenAI")), false;
+    return error = capFirst(TF(S_N_VOICE_NOT_STT, viaRelay() ? T(S_N_SVC_RELAY) : aiName().c_str())), false;
   }
   heard = jsonString(reply, "text");
   heard.trim();

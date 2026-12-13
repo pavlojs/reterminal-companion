@@ -23,6 +23,7 @@ static const CfgKey KEYS[] = {
   {"weather.lat",         "wx_lat",      CFG_FLOAT,  false, CHK_TEXT,   -90,  90,    "",                       "Latitude"},
   {"weather.lon",         "wx_lon",      CFG_FLOAT,  false, CHK_TEXT,   -180, 180,   "",                       "Longitude"},
   {"openai.api_key",      "oai_key",     CFG_STR,    true,  CHK_TOKEN,  20,   256,   "",                       "OpenAI API key"},
+  {"openai.base_url",     "oai_base",    CFG_STR,    false, CHK_URL,    0,    200,   "",                       "AI service with OpenAI's paths (https), e.g. https://openrouter.ai/api; empty: OpenAI"},
   {"openai.relay_host",   "oai_relay",   CFG_STR,    false, CHK_HOST,   0,    253,   "",                       "Relay host on your network; empty: straight to OpenAI"},
   {"openai.relay_port",   "oai_rport",   CFG_INT,    false, CHK_TEXT,   1,    65535, "8460",                   "Relay port"},
   {"voice.stt_local",     "stt_local",   CFG_BOOL,   false, CHK_TEXT,   0,    0,     "false",                  "Speech to text through the relay's own engine"},
@@ -469,6 +470,11 @@ static bool checkString(const CfgKey &k, const String &v, String &err) {
     }
     case CHK_PEM: ok = v.startsWith("-----BEGIN CERTIFICATE-----") && v.indexOf("-----END CERTIFICATE-----") > 0 &&
                        validUtf8(v, true) && allChars(v, "+/=- \n\r"); break;
+  }
+  // The AI key goes with every request to this address: https only.
+  if (ok && !strcmp(k.name, "openai.base_url") && !v.startsWith("https://")) {
+    err = String(k.name) + ": starts with https://";
+    return false;
   }
   if (!ok) err = String(k.name) + ": not a valid value";
 #ifndef CFG_HOST_TEST

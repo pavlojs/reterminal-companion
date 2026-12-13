@@ -98,6 +98,7 @@ then 1, 2, 4 and every 5 minutes.
 | `weather.locate` | Find the town from the board's internet address (ip-api.com, once per start) | on |
 | `weather.place`, `weather.lat`, `weather.lon` | The town shown, and where the forecast is for (used until the lookup answers, or always when it's off) | none |
 | `openai.api_key` | Secret. Voice notes, dictation and sorting notes with AI. Without it, typed notes are sorted by how they start | none |
+| `openai.base_url` | Where the AI's requests go when there is no relay: a service that takes OpenAI's paths, such as `https://openrouter.ai/api`. The key is then that service's, and the models are its names (`openai/whisper-large-v3-turbo`). https only | none: `api.openai.com` |
 | `openai.relay_host`, `openai.relay_port` | A relay on your own network that passes OpenAI requests on (see [A relay](#a-relay)); empty: straight to `api.openai.com` | none, 8460 |
 | `voice.stt_local` | Ask the relay to use its own speech-to-text engine. Only builds that know your relay's header send the request (see [A relay](#a-relay)); release builds leave it to the relay | off |
 | `notes.stt_model` | The speech-to-text model | `gpt-4o-mini-transcribe` |
