@@ -661,7 +661,9 @@ bool notesQueueSave(const int16_t *pcm, size_t samples, String &path) {
 
 int notesQueued() { return cardIn() ? (int)waiting.size() : 0; }
 
-// A recording from the card into PSRAM, as micRecord() leaves one: the samples, 0 when it can't be read.
+// A recording from the card into PSRAM, as micRecord() leaves one: the
+// samples, 0 when it can't be read. As long as the header says, or as much as
+// is there when that is less (a file still being copied), 30 s at most.
 static size_t queueRead(const String &full, int16_t **pcm) {
   *pcm = nullptr;
   FILE *f = fopen(full.c_str(), "rb");
@@ -669,8 +671,12 @@ static size_t queueRead(const String &full, int16_t **pcm) {
   uint8_t h[44];
   size_t samples = 0;
   if (fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) {
-    samples = (h[40] | h[41] << 8 | h[42] << 16 | (uint32_t)h[43] << 24) / 2;
-    samples = min(samples, (size_t)RATE * NOTES_MAX_SECONDS);
+    size_t said = (h[40] | h[41] << 8 | h[42] << 16 | (uint32_t)h[43] << 24) / 2;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, sizeof h, SEEK_SET);
+    size_t there = size > (long)sizeof h ? (size_t)(size - sizeof h) / 2 : 0;
+    samples = min(min(said, there), (size_t)RATE * NOTES_MAX_SECONDS);
   }
   int16_t *buf = samples ? (int16_t *)heap_caps_malloc(samples * 2, MALLOC_CAP_SPIRAM) : nullptr;
   if (buf && fread(buf, 2, samples, f) != samples) free(buf), buf = nullptr;
@@ -723,8 +729,9 @@ void notesQueueTick() {
     String full = String(VOICE_DIR) + "/" + name, why;
     int16_t *pcm;
     size_t samples = queueRead(full, &pcm);
-    if (!samples) {  // unreadable: nothing to send, ever
-      Serial.printf("voice: %s can't be read, dropped\n", name.c_str());
+    if (samples < (size_t)RATE / 2) {  // unreadable, or under half a second (as the screen says "too short"): nothing to send, ever
+      free(pcm);
+      Serial.printf("voice: %s can't be read or is too short, dropped\n", name.c_str());
       remove(full.c_str());
       queueScan();
       return;
