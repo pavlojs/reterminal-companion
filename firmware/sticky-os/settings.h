@@ -11,7 +11,7 @@
 // The project's homes, as the About app shows them (and its QR code, SITE_URL).
 #define SITE_URL "https://stickyos.org"
 #define SITE_URL_SHORT "stickyos.org"
-#define SOURCE_URL_SHORT "github.com/Sticky-OS/sticky-os"
+#define SOURCE_URL_SHORT "github.com/pavlojs/reterminal-companion"
 #define VIDEOS_URL_SHORT "youtube.com/@stickyosapp"
 
 // The panel's SPI clock for an SSD1677, which is only written to. (The
