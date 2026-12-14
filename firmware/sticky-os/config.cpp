@@ -44,7 +44,7 @@ static const CfgKey KEYS[] = {
   {"qr.wifi_auth",        "qr_wifi_auth",CFG_STR,    false, CHK_QRAUTH, 3,    6,     "WPA",                    "Guest WiFi security (WPA, WEP, nopass)"},
   {"qr.wifi_hidden",      "qr_wifi_hid", CFG_BOOL,   false, CHK_TEXT,   0,    0,     "false",                  "Guest WiFi network is hidden"},
   {"qr.cards",            "qr_cards",    CFG_STR,    false, CHK_QRCARDS,0,    1500,  "",                       "QR cards, up to 6, one a line: label | text or URL"},
-  {"calendar.ics",      "cal_ics",     CFG_STR,    true,  CHK_ICS,    0,    1300,  "",                       "Calendar links (iCal), one a line: [label ]https://..."},
+  {"calendar.ics",        "cal_ics",     CFG_STR,    true,  CHK_ICS,    0,    1300,  "",                       "Calendar links (iCal), one a line: [label ]https://..."},
   {"influx.url",          "ifx_url",     CFG_STR,    false, CHK_URL,    0,    200,   "",                       "InfluxDB URL (calendar)"},
   {"influx.org",          "ifx_org",     CFG_STR,    false, CHK_TEXT,   0,    64,    "",                       "InfluxDB organisation"},
   {"influx.bucket",       "ifx_bucket",  CFG_STR,    false, CHK_TEXT,   1,    64,    "sensors",                "InfluxDB bucket"},
