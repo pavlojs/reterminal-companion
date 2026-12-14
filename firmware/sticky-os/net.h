@@ -37,14 +37,6 @@ struct HourlyDay {
 int weatherDayIndex(const Weather &w, time_t day);
 long localDate(time_t t);  // 20261113
 
-struct ClaudeUsage {
-  bool ok;
-  int weekPct, fablePct;          // the week, all models and Fable only; -1: not published
-  long weekReset, fableReset;     // unix seconds, 0: not published
-  long ageSeconds;                // how old the numbers were when they were published
-  time_t at;
-};
-
 // Early in setup(), before the network task: loads what both tasks read
 // (your CA, where the weather is for) so nothing is set up lazily twice.
 void netBegin();
@@ -66,7 +58,6 @@ String netTimezone();     // the POSIX TZ in use (device.timezone, or the weathe
 
 // What each app needs set up (the settings), for its "set this up" screen.
 bool weatherConfigured();   // weather.locate, or weather.lat and weather.lon
-bool claudeConfigured();    // mqtt.host and claude.topic
 bool telemetryConfigured(); // telemetry.enabled and mqtt.host
 bool busConfigured();       // bus.stops has a stop code in it
 
@@ -75,7 +66,6 @@ bool weatherKnowsWhere();      // coordinates known: set, or found
 const char *weatherPlace();    // the town the forecast is for ("" if none)
 // False, with a short plain reason for the screen in `error`, if they failed.
 bool fetchWeather(Weather &w, String &error);
-bool fetchClaude(ClaudeUsage &c, String &error);
 // What computers left on the broker for an installed app: the retained messages under
 // sticky/app/<app id>/<channel>, the channel being the sender's name. How many (up to max), -1 if
 // the broker couldn't be asked (`error` says why).

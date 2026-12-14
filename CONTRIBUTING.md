@@ -38,7 +38,7 @@ without touching the board:
 
 | Command | Does |
 |---|---|
-| `app <n>` | open app n (0 Clock, 1 Weather, 2 Calendar, 3 Notes, 4 Timer, 5 Photos, 6 Claude, 7 Settings, 8 About, 9 Quote, 10 Recipes, 11 Games, 12 Books, 13 Bus UK, 14 QR, 15 ClujBus). The numbers stay put (Settings keeps hidden apps as a bit each); `APP_ORDER` sets the home screen's order |
+| `app <n>` | open app n (0 Clock, 1 Weather, 2 Calendar, 3 Notes, 4 Timer, 5 Photos, 6 AI spend, 7 Settings, 8 About, 9 Quote, 10 Recipes, 11 Games, 12 Books, 13 Bus UK, 14 QR, 15 ClujBus). The numbers stay put (Settings keeps hidden apps as a bit each); `APP_ORDER` sets the home screen's order |
 | `home`, `quick`, `ok`, `move <n>` | home screen, quick settings, the OK button, UP / DOWN |
 | `tap <x> <y>`, `dtap <x> <y>`, `swipe <x0> <y0> <dx> <dy>` | touch, in the picture's own coordinates; `dtap` a double tap (Photos, Quote and QR: full screen on or off). In Photos, Quote and QR a single tap acts 0.35 s later, once no second one came |
 | `full` | which apps are full screen: `full: photos on/off, quote on/off, qr on/off, on screen yes/no` |
@@ -56,7 +56,7 @@ without touching the board:
 | `note open <n>` | Notes, with the item on row n open full screen (0 the first, in the list's order: open tasks, notes, finished tasks) |
 | `note type <words>` | Notes: the words sent as a typed note, as the keyboard's Done does: the AI answers and the list changes (in demo mode nothing is saved). Handy for trying the AI in another language |
 | `note ai <lines>` | applies `<lines>` to the Notes list as if the AI had answered them, `\|` between lines, e.g. `note ai TASK: Buy eggs\|TASK: Buy bread\|DONE: 1\|SAY: Added eggs and bread.` (numbers count from 1 in the order the items were added, as the AI sees the list, not the order shown). The new items get their *NEW* pill; in demo mode nothing is saved. Prints `note: <the SAY line>` |
-| `fetch <n>` | fetch now for app n (1 Weather, 2 Calendar, 6 Claude, 13 Bus UK), as OK in it does |
+| `fetch <n>` | fetch now for app n (1 Weather, 2 Calendar, 6 AI spend, 13 Bus UK), as OK in it does |
 | `bus`, `bus next` | the Bus UK app's stops: `bus: <n> stops, showing <i>; <n> NextBuses requests today`, then each stop's code, source, name, departures and age, its last error, and a line a departure (`bus:   214 20:22 live Highgate Village`); `next` switches to the other stop, as a tap does; `up` and `down` turn the later pages, as a swipe does. `demo on` shows a made-up stop |
 | `qr`, `qr next`, `qr prev`, `qr <n>`, `qr full` | the QR app's cards: `qr: <n> cards, showing <i>, full on/off`, then each card (Guest WiFi prints SSID and auth type only, never the password); `next`, `prev` and `<n>` (1-based) open and switch cards; `full` toggles full screen. `demo on` shows made-up cards |
 | `clujbus` | what's left of the built-in ClujBus, now an optional app (`apps/clujbus`): `clujbus: built in: no; old favourites: yes/no (area n); app installed: yes/no`. Test builds only (a `dev-*` version): `clujbus oldfav <area 0-254\|none>` sets the built-in app's favourite neighbourhood, as a board that used it has it, to try the hand-over to the app |
@@ -166,7 +166,8 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
 
 - `firmware/sticky-os/sticky-os.ino`: the apps, the home screen, input and drawing.
 - `net.*` WiFi, weather (and a day's hours), a bus stop's departures and MQTT; `bus.*` the Bus UK app's stop codes and its TfL and NextBuses parsers (plain C++, tested on a computer: `firmware/test/bus/run.sh`) and `busapp.ino` its screen; `qr.*` the MIT QR encoder (Versions 1–10), WiFi QR payload builder and card parser (plain C++, tested on a computer: `firmware/test/qr/run.sh`) and `qrapp.ino` its screen; `notes.*` notes and
-  voice, and the network part of a recipe; `recipes.*` the recipe JSON (the
+  voice, the network part of a recipe, and AI spend's requests; `spend.*`
+  reading OpenRouter's spend replies (plain C++); `recipes.*` the recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths

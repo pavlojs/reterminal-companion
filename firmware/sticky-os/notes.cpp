@@ -295,6 +295,66 @@ static String failure(int code, const String &reply) {
   return netFailText(viaRelay() ? T(S_N_SVC_RELAY) : T(S_N_SVC_AI), code);
 }
 
+// ---------------------------------------------------------------- AI spend
+
+// What the AI key has spent, from the service itself (openai.base_url:
+// OpenRouter's GET /v1/key), never through the relay: it passes speech and
+// notes on, not an account's numbers. The serial "airelay" sends it to its
+// test server as well.
+bool notesSpendConfigured() {
+  return testHost.length() || (cfg::isSet("openai.api_key") && cfg::str("openai.base_url").length());
+}
+
+static int serviceGet(const String &path, const String &key, String &reply, size_t max) {
+  reply = "";
+  NetTls use;
+  WiFiClientSecure tls;
+  bool test = testHost.length() > 0;
+  netTrust(tls, false);  // and the 8 s handshake
+  if (test) tls.setInsecure();
+  tls.setTimeout(15000);
+  HTTPClient http;
+  http.setTimeout(15000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  if (!http.begin(tls, (test ? "https://" + testHost + ":" + testPort : aiBase()) + path)) return -1;
+  if (!test) http.addHeader("Authorization", "Bearer " + key);
+  uint32_t start = millis();
+  int code = http.GET();
+  if (code == HTTPC_ERROR_CONNECTION_REFUSED && millis() - start >= NET_HANDSHAKE_S * 1000UL - 500) code = HTTPC_ERROR_READ_TIMEOUT;
+  if (code > 0 && !netReadBody(http, reply, max)) {
+    reply = "";
+    code = NET_ERR_BAD_BODY;
+  }
+  http.end();
+  return code;
+}
+
+static String spendFailure(int code) {
+  String who = aiName();
+  if (code == 200) return capFirst(TF(S_N_FAIL_UNREADABLE, who.c_str()));
+  if (code == 404) return capFirst(TF(S_N_SPEND_NOT_HERE, who.c_str()));  // a service other than OpenRouter
+  if (code == 401) return T(S_N_AI_KEY_REJECTED);
+  return netFailText(who.c_str(), code);
+}
+
+bool notesFetchSpend(Spend &out, String &error) {
+  error = "";
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  Spend s = {};
+  String reply;
+  int code = serviceGet("/v1/key", cfg::str("openai.api_key"), reply, 16384);
+  if (code != 200 || !spendReadKey(reply.c_str(), s)) {
+    Serial.printf("spend: the key: %d %s\n", code, logSafe(reply, 160).c_str());
+    return error = spendFailure(code), false;
+  }
+  s.ok = true;
+  s.at = time(nullptr);
+  out = s;
+  Serial.printf("spend: key %.6f today, %.6f this month; limit %s %.2f, %.6f spent\n", s.day, s.month, s.budget ? s.every : "none",
+                s.limit, s.spent);
+  return true;
+}
+
 // Speech to text, on the job's task: true and the words, or false and why.
 // `code`: the HTTP status, or 0 when it never got an answer to go by (no key,
 // no WiFi, no memory, a reply that isn't speech to text): what voiceRetryable() reads.

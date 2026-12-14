@@ -97,7 +97,6 @@ static void autoTimezone(const String &body) {
 bool weatherConfigured() {
   return cfg::flag("weather.locate") || (cfg::isSet("weather.lat") && cfg::isSet("weather.lon"));
 }
-bool claudeConfigured() { return cfg::str("mqtt.host").length() && cfg::str("claude.topic").length(); }
 bool busConfigured() {
   char codes[BUS_MAX_STOPS][BUS_CODE_MAX];
   return busStopCodes(cfg::str("bus.stops").c_str(), codes, BUS_MAX_STOPS) > 0;
@@ -873,58 +872,6 @@ struct Broker {
     return false;
   }
 };
-
-// ---------------------------------------------------------------- Claude usage
-
-static ClaudeUsage *collecting;
-
-static void onClaude(char *topic, uint8_t *payload, unsigned int length) {
-  if (!collecting) return;
-  char value[24];
-  length = min<unsigned>(length, sizeof value - 1);
-  memcpy(value, payload, length);
-  value[length] = 0;
-  String t = topic;
-  // The week's two numbers: all models, and the per-model weekly cap.
-  if (t.endsWith("seven_day/percent")) collecting->weekPct = atoi(value);
-  else if (t.endsWith("seven_day/resets_at_unix")) collecting->weekReset = atol(value);
-  // The per-model weekly cap: one number, the highest of them (Fable's, in practice). It resets with the week.
-  else if (t.endsWith("weekly_scoped/percent")) collecting->fablePct = atoi(value);
-  else if (t.endsWith("age_seconds")) collecting->ageSeconds = atol(value);
-}
-
-bool fetchClaude(ClaudeUsage &c, String &error) {
-  error = "";
-  if (!netUp() || !claudeConfigured()) return error = T(S_N_NO_WIFI), false;
-  Broker b;
-  b.mqtt.setCallback(onClaude);
-  if (!b.open("sticky-" + deviceId())) {
-    Serial.printf("claude: broker connect failed, state %d\n", b.mqtt.state());
-    error = b.why;
-    return false;
-  }
-  ClaudeUsage r = {false, -1, -1, 0, 0, 0, 0};
-  collecting = &r;
-  String topic = cfg::str("claude.topic") + "/#";
-  b.mqtt.subscribe(topic.c_str());
-  // Retained values arrive straight after the subscribe.
-  for (uint32_t start = millis(); millis() - start < 1500;) {
-    b.mqtt.loop();
-    delay(10);
-  }
-  collecting = nullptr;
-  b.mqtt.disconnect();
-  if (r.weekPct < 0 && r.fablePct < 0) {
-    Serial.println("claude: no usage numbers on the broker");
-    return error = TF(S_N_BROKER_NO_USAGE, cfg::str("claude.topic").c_str()), false;
-  }
-  r.ok = true;
-  r.fableReset = r.weekReset;
-  r.at = time(nullptr);
-  c = r;
-  Serial.printf("claude: week %d%%, Fable %d%%\n", c.weekPct, c.fablePct);
-  return true;
-}
 
 // ---------------------------------------------------------------- messages for installed apps
 

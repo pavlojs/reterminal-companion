@@ -175,7 +175,7 @@ def main():
                 err(lang, sid, f"{e.count('|')} '|' in English, {t.count('|')} here")
             if specs(e) != specs(t):
                 err(lang, sid, f'placeholders {specs(t)}, English has {specs(e)}')
-            if strftime_specs(e) != strftime_specs(t) and sid.startswith(('S_FMT', 'S_CAL_', 'S_UPDATED', 'S_NOT_UPDATED', 'S_TIMER', 'S_CLAUDE_RESETS', 'S_NOTE_ADDED', 'S_SAVED_ON', 'S_HOURS_TODAY', 'S_QUOTE_OF_DAY_DATE', 'S_TELEMETRY_SENT_AT')):
+            if strftime_specs(e) != strftime_specs(t) and sid.startswith(('S_FMT', 'S_CAL_', 'S_UPDATED', 'S_NOT_UPDATED', 'S_TIMER', 'S_SPEND_RESETS', 'S_NOTE_ADDED', 'S_SAVED_ON', 'S_HOURS_TODAY', 'S_QUOTE_OF_DAY_DATE', 'S_TELEMETRY_SENT_AT')):
                 if any(x in e for x in ('%H', '%M', '%a', '%A', '%b', '%B', '%e')):
                     err(lang, sid, f'date fields {strftime_specs(t)}, English has {strftime_specs(e)}')
             if show_widths:

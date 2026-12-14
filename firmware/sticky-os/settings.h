@@ -27,7 +27,7 @@
 
 // How often each thing is fetched, in minutes.
 #define WEATHER_EVERY_MIN 30
-#define CLAUDE_EVERY_MIN 5
+#define SPEND_EVERY_MIN 30
 #define PHOTO_EVERY_MIN 10
 #define CALENDAR_EVERY_MIN 10
 

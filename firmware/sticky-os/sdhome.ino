@@ -6,7 +6,7 @@
 // Settings isn't listed (always shown), nor the slots with no app of their own (SD apps, the
 // built-in ClujBus's).
 
-static const char *const APP_IDS[] = {"clock", "weather", "calendar", "notes", "timer", "photos", "claude", "settings", "about",
+static const char *const APP_IDS[] = {"clock", "weather", "calendar", "notes", "timer", "photos", "spend", "settings", "about",
                                       "quote", "recipes", "games", "books", "bus", "qr", "clujbus-builtin", "sdapps"};
 static_assert(sizeof APP_IDS / sizeof APP_IDS[0] == APP_COUNT, "an id for each App");
 

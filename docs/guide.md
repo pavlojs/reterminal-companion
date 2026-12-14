@@ -52,7 +52,7 @@ weather is for. Three ways to change them:
   Weather say where to set WiFi up while none is saved).
 
 An app whose service isn't set up (Weather without a town, Calendar,
-Claude) says what it needs and shows the setup app's address and its QR
+AI spend) says what it needs and shows the setup app's address and its QR
 code.
 
 ## When a service doesn't answer
@@ -61,11 +61,10 @@ Nothing the board fetches is required: without WiFi, your broker, your relay
 or OpenAI it keeps working and says what's wrong, in plain words, where you
 look for the data:
 
-- **Weather and Claude** keep the last numbers and show when they were
-  fetched; once they're older than twice their interval (an hour for the
-  weather, 10 minutes for Claude) the time reads *Not updated since 14:32*,
-  with the reason (*The broker refused the login.*, *Can't reach the
-  broker.*). The forecast's days follow their dates, so after midnight
+- **Weather and AI spend** keep the last numbers and show when they were
+  fetched; once they're older than twice their interval (an hour for both)
+  the time reads *Not updated since 14:32*, with the reason (*Can't reach
+  the weather service.*, *AI key rejected: it's expired or wrong.*). The forecast's days follow their dates, so after midnight
   yesterday drops off instead of being called *Today*.
 - **Calendar** keeps the events it had from each calendar, with *Not
   updated: Work: Calendar link rejected (404) - check the address.* (or
@@ -103,10 +102,9 @@ then 1, 2, 4 and every 5 minutes.
 | `voice.stt_local` | Ask the relay to use its own speech-to-text engine. Only builds that know your relay's header send the request (see [A relay](#a-relay)); release builds leave it to the relay | off |
 | `notes.stt_model` | The speech-to-text model | `gpt-4o-mini-transcribe` |
 | `notes.ai_model` | The model that turns words into tasks and notes, and writes recipes | `gpt-5-mini` |
-| `mqtt.host`, `mqtt.port`, `mqtt.tls` | Your MQTT broker (Claude usage, System Monitor, telemetry) | none, 8883, on |
+| `mqtt.host`, `mqtt.port`, `mqtt.tls` | Your MQTT broker (System Monitor, telemetry) | none, 8883, on |
 | `mqtt.ca` | Your own CA certificate (PEM), for your broker, relay and InfluxDB; empty: the public CAs | none |
 | `mqtt.user`, `mqtt.password` | The broker login (the password is secret) | none |
-| `claude.topic` | The topic prefix you publish the Claude usage numbers under | none |
 | `bus.stops` | The Bus UK app's stops, one or two: ATCO codes (`490008660N`, `2500717`) or their bustimes.org addresses (`https://bustimes.org/stops/2500717`), with spaces, commas or new lines between them | none |
 | `bus.tapi_id`, `bus.tapi_key` | Your TransportAPI app ID and key (developer.transportapi.com), for stops outside London: NextBuses' times. The key is secret. Free for 30 requests a day | none |
 | `qr.wifi_ssid`, `qr.wifi_pass`, `qr.wifi_auth`, `qr.wifi_hidden` | Guest WiFi QR card: network name, password (secret: never sent back or shown in plain text on screen), security (`WPA`, `WEP` or `nopass`) and whether the SSID is hidden | none, none, `WPA`, off |
@@ -245,7 +243,7 @@ simplified Android phone's:
 - **An icon for every app** below it, in a grid (four across in landscape,
   three in portrait). Some icons are live: the clock's hands show the time,
   the calendar shows today's date, the weather icon shows the sky now, and the
-  Claude gauge points at this week's usage. A black badge shows open tasks on
+  AI spend gauge points at how much of the key's limit is spent. A black badge shows open tasks on
   Notes and minutes left on Timer. Quote is a speech bubble, Recipes a
   chef's hat, Games a folder showing four of its games small. Tapped, Games
   opens its own grid of games (see Games below).
@@ -317,7 +315,7 @@ timer adds an hourglass and its minutes left when there is room.
 | ClujBus | An optional app: it is on the home screen once you install it from the setup app, under *Apps* → *Get more apps* (if the board had the built-in ClujBus of earlier versions, its favorites come with it). Cluj-Napoca's public transport, from the timetables in the app (CTP Cluj): nothing else to set up. The home screen of the app is the table of your favorite neighborhood: the time in Cluj and *next 20 minutes*, a control *All / Outbound / Return* (*Toate / Tur / Retur*) and a star that keeps only your favorite lines, then one row for each departure in the next 20 minutes from both ends of every line that serves the neighborhood: the time, the line's number in a box, and *from* → *to* (two rows when the two names don't fit one; favorite lines in bold). More than fits: *Back* and *Next*, or swipe up and down. When nothing leaves in 20 minutes it says so and when the next one does. Two big buttons: *Lines* (every line, urban then metropolitan, in number order; a star makes a line a favorite, and each list has a search field that opens the keyboard (case and accents don't matter), and tapping one opens its page with a table for each end) and *Neighborhoods* (a list from A to Z; tap a name for its table, tap the star to make it your favorite: only one at a time). With no favorite yet, the home screen says to star a neighborhood. The clock must be set (WiFi); until it is, it says it is waiting for the time. Day types follow the weekday in Cluj (Monday to Friday, Saturday, Sunday); public holidays are not known. The favorites and the *All / Outbound / Return* choice are kept. For live arrivals (each vehicle's GPS) and a map, the app's companion site is [clujbus.live](https://clujbus.live/en/) | The timetables in the app (CTP Cluj, ctpcj.ro, read in December 2026; a new version of the app brings new ones) and the board's clock |
 | Games | A folder of thirteen games (see Games below): 2048, Memory, Maths Quest, Daily (Daily maths, a Sudoku and a Nonogram of the day), Quiz, Adventure, X and O, Tutor, Solitaire, Mines, Four in a Row, Chess, Bimaru | The board; Quiz and Adventure also the model in `notes.ai_model` when there's a key, WiFi and `games.ai` is on. Progress in the board's flash (`/games.txt`, `/games-practice.txt`, today's sudoku and nonogram in `/daily.txt`) |
 | System Monitor | An optional app: your computers' CPU, memory, disk and battery, a screen a computer, with each row's last hour, day, week and 30 days | A small program on each computer, `sticky-monitor` ([apps/sysmon](../apps/sysmon/README.md)), sends them: through your MQTT broker, or over the USB cable |
-| Claude | This week's Claude Code usage, all models and Fable alone, with reset times | Retained numbers under `claude.topic` on your MQTT broker: `…/seven_day/percent`, `…/seven_day/resets_at_unix`, `…/weekly_scoped/percent`, `…/age_seconds` |
+| AI spend | What the AI key has spent on OpenRouter today and this month, and its limit as a bar: spent, left, and when it starts again (*Limit reached* once it's spent). Days and months are UTC's, as OpenRouter counts them. In landscape the amounts and the limit sit side by side. OK fetches now | OpenRouter (`openai.base_url` set to it): `GET /api/v1/key` with `openai.api_key`, every 30 minutes and a minute after each AI request. Never through the relay |
 | Settings | Laid out like Android's: headings (Display, Sound and power, Connections, Apps, System), an icon, title and summary on each row. Tap a row with `>` for a page of choices (rotation, temperature, sleep on battery, background refresh, which apps the home screen shows); tap a switch to turn it on or off; WiFi has the saved networks and adds new ones; *Connect to the setup app* starts Bluetooth setup | Kept in the board's flash |
 | About | First, the project: the Sticky OS logo, that it's free, open-source firmware not made by or affiliated with Seeed Studio, and where it lives: the website (stickyos.org, with a QR code to scan), the source code (github.com/Sticky-OS/sticky-os) and the videos (youtube.com/@stickyosapp). Then, a page at a time: firmware, chip, memory, network, screen, touch, battery, sensors, card, uptime, in large type with each value under its label | The board itself; OK also prints it on the serial port |
 

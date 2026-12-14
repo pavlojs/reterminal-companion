@@ -39,7 +39,6 @@ bool cfgSeedFromBuild() {
     {"mqtt.port", SEED_MQTT_PORT},
     {"mqtt.tls", "true"},
     {"mqtt.ca", LAN_CA},
-    {"claude.topic", SEED_CLAUDE_TOPIC},
     {"influx.bucket", SEED_INFLUX_BUCKET},
     {"openai.relay_host", SEED_RELAY_HOST},
     {"openai.relay_port", SEED_RELAY_PORT},

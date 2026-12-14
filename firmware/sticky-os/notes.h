@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include <vector>
 
+#include "spend.h"
+
 struct NoteItem {
   bool task, done;
   String text;
@@ -39,6 +41,12 @@ const char *micError();
 // An OpenAI key is set (openai.api_key): voice notes, dictation and the AI
 // sorting work. Without one, typed notes are sorted by how they start.
 bool notesAiConfigured();
+
+// AI spend, on the network task: what the key has spent (OpenRouter's GET
+// /v1/key). Needs the key and openai.base_url. False, and why in `error`,
+// when the numbers didn't come.
+bool notesSpendConfigured();
+bool notesFetchSpend(Spend &s, String &error);
 
 // The network part of a voice note, a typed note or dictation runs on its
 // own task (its stack in PSRAM), so the screen, the buttons, the timer and

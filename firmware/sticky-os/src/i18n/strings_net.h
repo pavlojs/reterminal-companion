@@ -46,7 +46,7 @@ S(S_N_WIFI_SCAN_FAILED, "The scan failed. Try again.")
 // ---- the weather (a status line under the forecast)
 S(S_N_WEATHER_BAD_ADDRESS, "Bad weather address.")
 
-// ---- the MQTT broker (Claude usage, telemetry): a status line
+// ---- the MQTT broker (telemetry, installed apps' messages): a status line
 S(S_N_BROKER_NONE, "No broker set up.")
 S(S_N_BROKER_UNREACHABLE, "Can't reach the broker.")
 S(S_N_BROKER_SLOW, "The broker didn't answer in time.")
@@ -54,7 +54,6 @@ S(S_N_BROKER_TLS, "The broker's secure connection failed (check the CA, and the 
 S(S_N_BROKER_LOGIN, "The broker refused the login.")
 S(S_N_BROKER_UNAVAILABLE, "The broker is unavailable.")
 S(S_N_BROKER_REFUSED, "The broker refused the connection (%d).")
-S(S_N_BROKER_NO_USAGE, "The broker has no usage numbers under %s.")  // %s: an MQTT topic, "claude/usage"
 S(S_N_BROKER_NO_NUMBERS, "The broker took the login but not the numbers.")  // telemetry: the board's readings weren't accepted
 
 // ---- InfluxDB (the Calendar's events): a status line
@@ -120,6 +119,8 @@ S(S_N_MIC_NOTHING, "The microphone sent nothing.")
 S(S_N_AI_NO_CREDIT, "The AI account is out of credit (quota).")
 S(S_N_AI_KEY_REJECTED, "AI key rejected: it's expired or wrong. Change it in the setup app.")
 S(S_N_AI_NO_MODEL, "OpenAI doesn't know the model in the settings.")
+// AI spend: a status line under its numbers
+S(S_N_SPEND_NOT_HERE, "%s doesn't report spending: OpenRouter does.")  // %s: the AI service's host, when it isn't OpenRouter
 S(S_N_VOICE_NO_KEY, "Voice notes need an OpenAI key: add it in the setup app.")
 S(S_N_VOICE_NO_WIFI, "No WiFi: I can't turn speech into text.")
 S(S_N_VOICE_NOT_STT, "%s sent a reply that isn't speech to text.")  // %s: "OpenAI" or the relay

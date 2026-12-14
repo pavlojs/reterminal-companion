@@ -17,7 +17,7 @@ S(S_APP_CALENDAR, "Calendar")
 S(S_APP_NOTES, "Notes")
 S(S_APP_TIMER, "Timer")
 S(S_APP_PHOTOS, "Photos")
-S(S_APP_CLAUDE, "Claude")
+S(S_APP_SPEND, "AI spend")
 S(S_APP_SETTINGS, "Settings")
 S(S_APP_ABOUT, "About")
 S(S_APP_QUOTE, "Quote")
@@ -52,7 +52,7 @@ S(S_CLOCK_SENSOR, "Local sensor:")  // clock: before the board's own temperature
 S(S_CLOCK_INDOORS, "%s    %.0f%% humidity")  // clock: after the local sensor's temperature, "C    45% humidity"
 S(S_CLOCK_TASKS_N, "%ld open task|%ld open tasks")  // plural forms; clock: under the rest, only when there are some
 
-// ---- weather, setup hints, Claude usage
+// ---- weather, setup hints, AI spend
 S(S_SKY_CLEAR, "Clear sky")  // weather: under the temperature, bold 12/18pt
 S(S_SKY_MOSTLY_CLEAR, "Mostly clear")
 S(S_SKY_PARTLY, "Partly cloudy")
@@ -89,14 +89,22 @@ S(S_WEATHER_INDOORS, "Indoors %s %s, %.0f%%")  // "Indoors 21.5 C, 45%": the num
 S(S_WEATHER_PLACE_UPDATED, "%s, %s")  // portrait: "Lisbon, updated 14:32"
 S(S_WEATHER_OUT_OF_DATE, "The forecast is out of date.")
 S(S_TODAY, "Today")  // weather: the first day's column (~120 px in landscape, bold 12pt)
-S(S_CLAUDE_SETUP_TITLE, "Claude usage")
-S(S_CLAUDE_SETUP, "The gauge shows numbers you publish to your own MQTT broker. It needs the broker and the topic prefix.")
-S(S_CLAUDE_NONE, "No usage numbers yet")
-S(S_CLAUDE_NONE_NO_WIFI, "No WiFi: no usage")
-S(S_CLAUDE_WEEK_ALL, "This week, all models")
-S(S_CLAUDE_WEEK_FABLE, "This week, Fable")
-S(S_CLAUDE_RESETS, "resets %A at %H:%M")  // a date format: "resets Monday at 09:00"
-S(S_CLAUDE_HOURS_OLD, "These numbers are %ld hours old")  // always several hours (2 or more)
+S(S_SPEND_SETUP, "AI spend shows what your OpenRouter key has spent. It needs that key, and the AI service set to https://openrouter.ai/api (the setup app, under Notes).")  // under the app's name, wraps
+S(S_SPEND_NONE, "No spending numbers yet")  // bold 18pt, centred
+S(S_SPEND_NONE_NO_WIFI, "No WiFi: no numbers")
+S(S_SPEND_THIS_KEY, "This board's key")  // a heading, bold 12pt (~340 px in landscape)
+S(S_SPEND_MONTH, "This month")  // beside an amount, under "Today" (S_TODAY)
+S(S_SPEND_LIMIT_DAY, "Daily limit")  // over the limit's bar, 12pt
+S(S_SPEND_LIMIT_WEEK, "Weekly limit")
+S(S_SPEND_LIMIT_MONTH, "Monthly limit")
+S(S_SPEND_LIMIT, "Limit")  // one that never starts again
+S(S_SPEND_NO_LIMIT, "No limit")
+S(S_SPEND_OF, "%s of %s")  // amounts (S_SPEND_USD): "$0.41 of $2.00", spent of the limit
+S(S_SPEND_LEFT, "%s left")  // an amount: "$1.59 left"
+S(S_SPEND_STOPPED, "Limit reached")  // instead of the two lines above: the key's AI requests are refused
+S(S_SPEND_RESETS, "resets %e %b at %H:%M")  // a date format: "resets 1 Jan at 01:00"
+S(S_SPEND_USD, "$%s")  // an amount in US dollars, its number already with the language's decimal mark: "$0.41", or "%s $"
+S(S_SPEND_UTC, "Days and months by UTC, as OpenRouter counts them")  // small, at the foot
 
 
 // ---- the keyboard, the calendar

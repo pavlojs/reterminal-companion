@@ -1,7 +1,7 @@
 // reTerminal Sticky: a small app device. A home screen with a widget and an
 // icon for every app; clock, weather (with each day's hours), calendar, notes
 // and to-dos, timer, photos, quote of the day, recipes, a folder of games,
-// Claude Code usage, settings and about.
+// AI spend, settings and about.
 //
 // A status bar tops every screen: time, SD card, Bluetooth, WiFi, USB power
 // and battery.
@@ -261,13 +261,13 @@ static Readings now;
 // The numbers are kept (Settings' hidden apps are a bit each, and the serial
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
-enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
+enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_SPEND, APP_SETTINGS, APP_ABOUT,
            APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_QR, APP_CLUJBUS, APP_SDAPPS, APP_COUNT };
 // English, for the log; the screens use appName().
-static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
+static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "AI spend", "Settings", "About",
                                         "Quote", "Recipes", "Games", "Books", "Bus UK", "QR", "ClujBus", "SD apps"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
-                                   S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
+                                   S_APP_SPEND, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
                                    S_APP_BUS, S_APP_QR, S_APP_CLUJBUS, S_APP_SDAPPS};
 // Installed apps (sdapps.ino) have numbers from APP_PKG on: APP_PKG + their place in its list.
 // One runs in the APP_SDAPPS slot, which has no icon of its own.
@@ -275,7 +275,7 @@ static const int APP_PKG = 64;
 static const char *sdPkgName(int k);
 #define appName(a) ((a) >= APP_PKG ? sdPkgName((a) - APP_PKG) : T(APP_LABELS[a]))  // a macro: Arduino puts its prototypes above the first function
 static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS,
-                                         APP_BOOKS, APP_BUS, APP_CLUJBUS, APP_SDAPPS, APP_QR, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
+                                         APP_BOOKS, APP_BUS, APP_CLUJBUS, APP_SDAPPS, APP_QR, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_SPEND, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
 // either, or the welcome screen of a board with no WiFi saved.
@@ -363,7 +363,7 @@ enum CalMode { CM_VIEW, CM_DETAIL };
 struct CalHit { int16_t x, y, w, h; CalEvent e; };
 
 static Weather weather;
-static ClaudeUsage claude;
+static Spend spend;  // AI spend: what the key has spent
 static bool photosReady;  // the card is mounted and has JPEGs
 // Photos: the board's own (photostore.h) first, then the card's.
 static int photoTotal() { return photoStoreCount() + (photosReady ? photosCount() : 0); }
@@ -373,7 +373,7 @@ static String calendarError;
 // What the network task last heard from each service, under dataLock: a
 // reason in plain words when the last try failed ("The broker refused the
 // login."), "" when it worked. The screens show it with the data's age.
-static String weatherError, claudeError;
+static String weatherError, spendError;
 static char telemetryStatus[96];  // About's line: a char array, so it's read without the lock (never freed under a reader)
 static bool revertNotice;  // the settings went back by themselves (cfg::reverted()): say so once
 static bool serialVoice;   // the serial "voice" command waits for its note
@@ -463,6 +463,7 @@ void logf(const char *fmt, ...) {
 // or the buttons. It hands results over under dataLock and raises fetchDone.
 static SemaphoreHandle_t dataLock;
 static volatile bool fetchAsk[APP_COUNT], fetchDone[APP_COUNT], reconnectAsk;
+static volatile uint32_t spendSoonAt;  // millis(): when AI spend is fetched again after an AI job; 0: not asked
 static TaskHandle_t loopTask, netTaskHandle;
 static uint32_t fullRefreshes, partialRefreshes, greyRefreshes, publishFailures, voiceNotes, loopStallMs;
 
@@ -1596,52 +1597,107 @@ static void drawWeather() {
   }
 }
 
-// ---------------------------------------------------------------- Claude usage
+// ---------------------------------------------------------------- AI spend
 
-static void usageRow(int y, const char *label, int percent, long resetsAt, const char *resetFormat) {
-  char line[80];
-  text(40, y, TALL ? &FreeSansBold12pt7b : &FreeSansBold18pt7b, label);
-  if (percent >= 0) snprintf(line, sizeof line, "%d%%", percent);
-  else strlcpy(line, "--", sizeof line);
-  textRight(W - 40, y, &FreeSansBold24pt7b, line);
-  int barY = y + 18, barW = W - 80, barH = 38;
-  canvas->drawRoundRect(40, barY, barW, barH, 8, INK);
-  canvas->drawRoundRect(41, barY + 1, barW - 2, barH - 2, 7, INK);
-  int fill = constrain(percent, 0, 100) * (barW - 12) / 100;
-  if (fill > 0) canvas->fillRoundRect(46, barY + 6, max(fill, 10), barH - 12, 4, INK);
-  if (resetsAt > 0) {
-    time_t t = resetsAt;
-    tStrftime(line, sizeof line, resetFormat, localtime(&t));
-    text(40, barY + barH + 30, &FreeSans12pt7b, line);
+// An amount in USD as the language writes it: "$0.41", "0,41 $".
+static String spendMoney(double usd) {
+  char num[16];
+  spendAmount(usd, num, sizeof num);
+  decimalFix(num);
+  return TF(S_SPEND_USD, num);
+}
+
+// How much of the key's limit is spent, 0 to 100 (0 without a limit).
+static int spendPercent() {
+  if (!spend.ok || !spend.budget) return 0;
+  return spend.limit > 0 ? constrain((int)(spend.spent * 100 / spend.limit + 0.5), 0, 100) : 100;
+}
+
+// The board's key's amounts, from x to right. Where the last row is.
+static int spendAmounts(int x, int right, int y) {
+  text(x, y, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(S_SPEND_THIS_KEY), right - x).c_str());
+  const struct { StrId label; double usd; } rows[] = {{S_TODAY, spend.day}, {S_SPEND_MONTH, spend.month}};
+  for (auto &row : rows) {
+    y += 46;
+    text(x, y, &FreeSans12pt7b, T(row.label));
+    textRight(right, y, &FreeSansBold18pt7b, spendMoney(row.usd).c_str());
+  }
+  return y;
+}
+
+// The key's limit, from x to right: how much of it is spent, as a bar, and
+// when it starts again.
+static void spendLimit(int x, int right, int y) {
+  if (!spend.budget) return text(x, y, &FreeSans12pt7b, T(S_SPEND_NO_LIMIT));
+  StrId label = !strcmp(spend.every, "daily")     ? S_SPEND_LIMIT_DAY
+                : !strcmp(spend.every, "weekly")  ? S_SPEND_LIMIT_WEEK
+                : !strcmp(spend.every, "monthly") ? S_SPEND_LIMIT_MONTH
+                                                  : S_SPEND_LIMIT;
+  char line[64];
+  int pct = spendPercent(), width = right - x;
+  snprintf(line, sizeof line, "%d%%", pct);
+  text(x, y, &FreeSans12pt7b, T(label));
+  textRight(right, y, &FreeSansBold18pt7b, line);
+  int barY = y + 14, barH = 30;
+  canvas->drawRoundRect(x, barY, width, barH, 8, INK);
+  canvas->drawRoundRect(x + 1, barY + 1, width - 2, barH - 2, 7, INK);
+  int fill = pct * (width - 12) / 100;
+  if (fill > 0) canvas->fillRoundRect(x + 6, barY + 6, max(fill, 10), barH - 12, 4, INK);
+  y = barY + barH + 30;
+  if (spend.left <= 0) {  // the key is stopped: its AI requests are refused until the limit starts again
+    text(x, y, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(S_SPEND_STOPPED), width).c_str());
+  } else {
+    String of = TF(S_SPEND_OF, spendMoney(spend.spent).c_str(), spendMoney(spend.limit).c_str());
+    text(x, y, &FreeSans12pt7b, fitted(&FreeSans12pt7b, of, width).c_str());
+    y += 28;
+    text(x, y, &FreeSans12pt7b, fitted(&FreeSans12pt7b, TF(S_SPEND_LEFT, spendMoney(spend.left).c_str()), width).c_str());
+  }
+  if (spend.resets > 0) {
+    time_t t = spend.resets;
+    tStrftime(line, sizeof line, T(S_SPEND_RESETS), localtime(&t));
+    text(x, y + 28, &FreeSans12pt7b, fitted(&FreeSans12pt7b, line, width).c_str());
   }
 }
 
-static void drawClaude() {
-  char line[48];
-  if (!claudeConfigured())
-    return drawSetupHint(T(S_CLAUDE_SETUP_TITLE), T(S_CLAUDE_SETUP));
-  text(40, BODY_Y + 58, &FreeSansBold24pt7b, "Claude Code");
-  if (!claude.ok) {
-    textCentre(W / 2, H / 2, &FreeSansBold18pt7b, T(netUp() ? S_CLAUDE_NONE : S_CLAUDE_NONE_NO_WIFI));
-    failureLine(H / 2 + 44, netUp() ? claudeError : String());
-    textCentre(W / 2, H / 2 + 80, &FreeSans12pt7b, T(S_PRESS_OK_RETRY));
+// Why the last try failed, centred, two lines at most: the first on y, or
+// with `up` the last on y.
+static void spendWhy(int y, const String &why, const GFXfont *font, bool up) {
+  std::vector<String> lines = wrapped(font, why, W - 40);
+  if (lines.size() > 2) {
+    for (size_t i = 2; i < lines.size(); i++) lines[1] += " " + lines[i];
+    lines[1] = fitted(font, lines[1], W - 40);
+    lines.resize(2);
+  }
+  if (up) y -= 26 * ((int)lines.size() - 1);
+  for (auto &l : lines) textCentre(W / 2, y, font, l.c_str()), y += 26;
+}
+
+// What OpenRouter says the key has spent: today and this month, and its
+// limit. Side by side in landscape, one under the other in portrait.
+static void drawSpend() {
+  if (!notesSpendConfigured()) return drawSetupHint(T(S_APP_SPEND), T(S_SPEND_SETUP));
+  text(40, BODY_Y + 58, &FreeSansBold24pt7b, "OpenRouter");
+  if (!spend.ok) {
+    textCentre(W / 2, H / 2, &FreeSansBold18pt7b, T(netUp() ? S_SPEND_NONE : S_SPEND_NONE_NO_WIFI));
+    if (netUp()) spendWhy(H / 2 + 44, spendError, &FreeSans12pt7b, false);
+    textCentre(W / 2, H / 2 + 112, &FreeSans12pt7b, T(S_PRESS_OK_RETRY));
     return;
   }
   bool stale;
-  String upd = updatedText(claude.at, CLAUDE_EVERY_MIN, &stale);
+  String upd = updatedText(spend.at, SPEND_EVERY_MIN, &stale);
   const GFXfont *updFont = stale ? &FreeSansBold12pt7b : &FreeSans12pt7b;
   if (TALL) text(40, BODY_Y + 92, updFont, upd.c_str());
   else textRight(W - 40, BODY_Y + 54, updFont, upd.c_str());
-  // The plan's limits are weekly: everything together, and Fable on its own.
-  int first = BODY_Y + (TALL ? 180 : 132), gap = TALL ? 200 : 160;
-  usageRow(first, T(S_CLAUDE_WEEK_ALL), claude.weekPct, claude.weekReset, T(S_CLAUDE_RESETS));
-  usageRow(first + gap, T(S_CLAUDE_WEEK_FABLE), claude.fablePct, claude.fableReset, T(S_CLAUDE_RESETS));
-  if (stale && claudeError.length()) {  // why it isn't updating
-    textCentre(W / 2, H - 14, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, claudeError, W - 40).c_str());
-  } else if (claude.ageSeconds > 1800) {  // the publisher has stopped getting fresh numbers
-    snprintf(line, sizeof line, T(S_CLAUDE_HOURS_OLD), claude.ageSeconds / 3600 + 1);
-    textCentre(W / 2, H - 14, &FreeSansBold12pt7b, line);
+  int top = BODY_Y + (TALL ? 150 : 120);
+  if (TALL) {
+    spendLimit(40, W - 40, spendAmounts(40, W - 40, top) + 70);
+  } else {
+    spendAmounts(40, W / 2 - 30, top);
+    spendLimit(W / 2 + 30, W - 40, top);
   }
+  // At the foot: why the last try failed, or how OpenRouter counts the days.
+  if (spendError.length()) spendWhy(H - 14, spendError, &FreeSansBold12pt7b, true);
+  else textCentre(W / 2, H - 14, &FreeSans9pt7b, T(S_SPEND_UTC));
 }
 
 // ---------------------------------------------------------------- calendar
@@ -2600,7 +2656,7 @@ static const char *noteButtons[4];
 static int okHint() {
   if (screen != SCREEN_APP || setupMode || lockedNow || lockPadUp || revertNotice) return -1;
   switch (app) {
-    case APP_CLOCK: case APP_CLAUDE: return S_OK_REFRESH;
+    case APP_CLOCK: case APP_SPEND: return S_OK_REFRESH;
     case APP_WEATHER: return hourlyDate ? S_BACK : S_OK_REFRESH;
     case APP_PHOTOS: return photoTotal() > 1 ? S_OK_NEXT_PHOTO : -1;
     case APP_QUOTE: return S_QUOTE_NEW;
@@ -3869,12 +3925,12 @@ static void appIcon(int a, int cx, int cy, int s) {
       canvas->fillCircle(x + w * 74 / 100, y + h * 30 / 100, s / 12, INK);
       break;
     }
-    case APP_CLAUDE: {  // a gauge with this week's usage
+    case APP_SPEND: {  // a gauge: how much of the key's limit is spent
       int cyy = cy + r / 3, rr = r;
       canvas->fillCircle(cx, cyy, rr, INK);
       canvas->fillCircle(cx, cyy, rr - t - 1, PAPER);
       canvas->fillRect(cx - rr - 1, cyy + 1, 2 * rr + 2, rr + 1, PAPER);
-      int pct = claude.ok ? constrain(claude.weekPct, 0, 100) : 0;
+      int pct = spendPercent();
       for (int i = 0; i <= 4; i++) {
         float ang = PI - i * PI / 4;
         thickLine(cx + cos(ang) * (rr - t - 4), cyy - sin(ang) * (rr - t - 4), cx + cos(ang) * (rr - t - 9),
@@ -4111,7 +4167,7 @@ static void goHome() {
   for (int i = 0; i < (int)apps.size(); i++)
     if (apps[i] == was) homeFocus = i;
   homeKeepInView();
-  for (int a : {APP_WEATHER, APP_CALENDAR, APP_CLAUDE}) fetchFor(a, false);  // the widget and icons use them
+  for (int a : {APP_WEATHER, APP_CALENDAR, APP_SPEND}) fetchFor(a, false);  // the widget and icons use them
   Serial.println("screen: home");
   render(false);
 }
@@ -5621,7 +5677,7 @@ static void render(bool full) {
     case APP_BOOKS:
       if (booksDraw(fs)) return;  // the cover went up in greys by itself
       break;
-    case APP_CLAUDE: xSemaphoreTake(dataLock, portMAX_DELAY); drawClaude(); xSemaphoreGive(dataLock); break;
+    case APP_SPEND: xSemaphoreTake(dataLock, portMAX_DELAY); drawSpend(); xSemaphoreGive(dataLock); break;
     case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
     case APP_QR: drawQrApp(); break;
     case APP_SDAPPS: drawSdApps(); break;
@@ -5884,7 +5940,7 @@ static uint32_t photoAt;  // millis() when the photo on screen went up
 
 // Asks the network task to fetch for an app now. It also fetches on its own schedule.
 static void fetchFor(int which, bool force) {
-  bool have = which == APP_WEATHER ? weather.ok : which == APP_CLAUDE ? claude.ok : which == APP_CALENDAR ? calendarOk
+  bool have = which == APP_WEATHER ? weather.ok : which == APP_SPEND ? spend.ok : which == APP_CALENDAR ? calendarOk
             : which == APP_BUS ? busFresh() : true;
   if (force || !have) fetchAsk[which] = true;
 }
@@ -6059,8 +6115,8 @@ static void netTask(void *) {
   uint32_t telemetryAt = 0, telemetryGap = 0;
   uint8_t telemetryFails = 0;
   uint32_t updNextAt = 120000;  // millis(): the first check, about 2 minutes after the start
-  static const int FETCHED[] = {APP_WEATHER, APP_CLAUDE, APP_CALENDAR};
-  static const uint32_t EVERY_MIN[] = {WEATHER_EVERY_MIN, CLAUDE_EVERY_MIN, CALENDAR_EVERY_MIN};
+  static const int FETCHED[] = {APP_WEATHER, APP_SPEND, APP_CALENDAR};
+  static const uint32_t EVERY_MIN[] = {WEATHER_EVERY_MIN, SPEND_EVERY_MIN, CALENDAR_EVERY_MIN};
   uint32_t nextAt[3] = {};
   uint8_t fails[3] = {};
   bool located = false, timeWasKnown = false, trialChecked = false;
@@ -6099,17 +6155,20 @@ static void netTask(void *) {
         if (!locateAt) locateAt = 1;
         if (located) fetchAsk[APP_WEATHER] = true;
       }
+      if (spendSoonAt) {  // an AI job has finished: what it cost, at the time asked (FETCHED[1] is AI spend)
+        nextAt[1] = spendSoonAt;
+        spendSoonAt = 0;
+      }
       for (int i = 0; i < 3; i++) {
         serviceWifiAsks();
         if (!netUp()) break;
         int which = FETCHED[i];
-        bool configured = which == APP_WEATHER ? weatherKnowsWhere() : which == APP_CLAUDE ? claudeConfigured() : calendarConfigured();
+        bool configured = which == APP_WEATHER ? weatherKnowsWhere() : which == APP_SPEND ? notesSpendConfigured() : calendarConfigured();
         if (!configured) continue;  // the app says how to set it up
         if (!fetchAsk[which] && nextAt[i] && (int32_t)(millis() - nextAt[i]) < 0) continue;
         // An AI job is on the network: one TLS session at a time. Scheduled
-        // fetches skip; one asked for (OK in its app) goes ahead, except
-        // Claude's: its broker connection (TLS) waits for the job.
-        if (aiOnNetwork() && (!fetchAsk[which] || which == APP_CLAUDE)) continue;
+        // fetches skip; one asked for (OK in its app) goes ahead.
+        if (aiOnNetwork() && !fetchAsk[which]) continue;
         bool asked = fetchAsk[which];
         fetchAsk[which] = false;
         bool ok = false;
@@ -6125,12 +6184,12 @@ static void netTask(void *) {
           }
           weatherError = error;
           xSemaphoreGive(dataLock);
-        } else if (which == APP_CLAUDE) {
-          ClaudeUsage fresh;
-          ok = fetchClaude(fresh, error);
+        } else if (which == APP_SPEND) {
+          Spend fresh;
+          ok = notesFetchSpend(fresh, error);
           xSemaphoreTake(dataLock, portMAX_DELAY);
-          if (ok) claude = fresh;
-          claudeError = error;
+          if (ok) spend = fresh;
+          spendError = error;
           xSemaphoreGive(dataLock);
         } else {
           CalList fresh;  // every source's latest, merged; a source that failed keeps its last events
@@ -6287,6 +6346,7 @@ static void notesPoll() {
   String say, heard, raw;
   NotesJob kind;
   if (!notesFinish(say, heard, kind, &raw)) return;
+  spendSoonAt = max<uint32_t>(millis() + 60000, 1);  // a minute on, OpenRouter has counted what the job cost
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
@@ -6760,7 +6820,7 @@ static void sdCommand(const String &line) {
 
 // For testing from the Mac, one command a line on the serial port:
 //   shot       the picture as drawn: "SHOT 800 480", 480 lines of hex (1 bpp, 1 is white), "END"
-//   app <n>    open app n (0 Clock ... 5 Claude)
+//   app <n>    open app n (0 Clock ... 6 AI spend)
 //   ok         the same as pressing OK
 //   tap <x> <y>
 //
@@ -6921,7 +6981,7 @@ static void devCommands() {
       qrCommand(line.substring(2));
     } else if (line == "clujbus" || line.startsWith("clujbus ")) {  // the ClujBus app's state and test commands (clujbus.ino)
       clujBusCommand(line.substring(7));  // clujbus_legacy.ino
-    } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Bus), as OK in it does
+    } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 AI spend, 13 Bus), as OK in it does
       fetchFor(constrain(line.substring(6).toInt(), 0, APP_COUNT - 1), true);
     } else if (line == "wifi scan") {  // Settings -> WiFi -> Add network: the network task scans
       screen = SCREEN_APP, app = APP_SETTINGS;
@@ -7543,7 +7603,7 @@ void loop() {
     if (fetchDone[i]) {
       fetchDone[i] = false;
       if (screen == SCREEN_APP && i == app) redraw = true;
-      if (screen == SCREEN_HOME && (i == APP_WEATHER || i == APP_CALENDAR || i == APP_CLAUDE || i == APP_CLOCK)) redraw = true;
+      if (screen == SCREEN_HOME && (i == APP_WEATHER || i == APP_CALENDAR || i == APP_SPEND || i == APP_CLOCK)) redraw = true;
       if (screen == SCREEN_QUICK && i == APP_SETTINGS) redraw = true;  // WiFi came back
     }
   if (redraw) render(false);

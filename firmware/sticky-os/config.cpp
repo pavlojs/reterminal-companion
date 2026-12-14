@@ -35,7 +35,6 @@ static const CfgKey KEYS[] = {
   {"mqtt.ca",             "mq_ca",       CFG_STR,    false, CHK_PEM,    0,    3900,  "",                       "Your own CA certificate (PEM); empty: the public CAs"},
   {"mqtt.user",           "mq_user",     CFG_STR,    false, CHK_TEXT,   0,    64,    "",                       "MQTT user"},
   {"mqtt.password",       "mq_pass",     CFG_STR,    true,  CHK_TEXT,   0,    128,   "",                       "MQTT password"},
-  {"claude.topic",        "claude_topic",CFG_STR,    false, CHK_TOPIC,  0,    128,   "",                       "MQTT topic prefix of the Claude usage numbers"},
   {"bus.stops",           "bus_stops",   CFG_STR,    false, CHK_TEXT,   0,    200,   "",                       "Bus stops, up to 2: ATCO codes or bustimes.org stop links"},
   {"bus.tapi_id",         "bus_tapi_id", CFG_STR,    false, CHK_TOKEN,  0,    64,    "",                       "TransportAPI app ID (NextBuses: stops outside London)"},
   {"bus.tapi_key",        "bus_tapi_key",CFG_STR,    true,  CHK_TOKEN,  0,    128,   "",                       "TransportAPI app key"},
