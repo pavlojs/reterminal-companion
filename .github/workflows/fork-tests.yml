@@ -1,0 +1,29 @@
+name: Fork tests
+
+# This fork's own host tests, kept out of Sticky OS's build.yml so that a
+# merge from upstream touches that file as little as possible.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: fork tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Voice queue (which failures wait, the backoff, names, the WAV header)
+        run: firmware/test/voicequeue/run.sh
+      - name: AI spend (OpenRouter's replies, amounts, times)
+        run: firmware/test/spend/run.sh
+      - name: Weather away from home (the distance from home, as it reads)
+        run: firmware/test/here/run.sh
