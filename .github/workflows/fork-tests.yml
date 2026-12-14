@@ -29,3 +29,5 @@ jobs:
         run: firmware/test/here/run.sh
       - name: Page in a browser (names, paths, headers, the Markdown)
         run: firmware/test/web/run.sh
+      - name: Today (when it comes up, the wet hours, what the AI is told, the kept day)
+        run: firmware/test/brief/run.sh

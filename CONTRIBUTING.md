@@ -125,6 +125,7 @@ What each section needs:
 | AI spend | reading OpenRouter's key, key list and credits replies; how amounts and times read | `firmware/test/spend/run.sh` |
 | Weather away from home | the distance from home, and how it reads | `firmware/test/here/run.sh` |
 | Page in a browser | names on the card, the paths a request may name, a note's text, the Host, Origin and Cookie headers, HTML, the notes as Markdown | `firmware/test/web/run.sh` |
+| Today | when it comes up and when the board wakes for it (over the clock changes too), the wet hours, today's events, what the AI is told, the text from an address, the day as kept in the flash | `firmware/test/brief/run.sh` |
 | ClujBus (an app) | Romania's time zone (summer time's boundaries), the 20 minute window (day types, midnight, 24:xx tails, the direction filter, line 21's swap), the lists' order, the generated timetables | `apps/clujbus/test/run.sh` |
 | Calculator (an app) | the sums (× and ÷ first, what shows after an operator, = again, percent, the sign, back), a double's error kept out of results (0.1 + 0.2 − 0.3 = 0), numbers as text (12 digits, E notation, Error), the decimal comma, a million random keys; the app with a stand-in firmware: every key where it's drawn, nothing drawn off the screen or out of the display, OK, saved state | `apps/calc/test/run.sh` |
 | Installed apps | where apps go (the board's quota and the room kept free, the card), the card going in and out, moving, the hidden and stopped lists | `firmware/sticky-os/test/run.sh` |

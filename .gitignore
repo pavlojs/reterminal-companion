@@ -9,6 +9,7 @@ firmware/test/voicequeue/build/
 firmware/test/spend/build/
 firmware/test/here/build/
 firmware/test/web/build/
+firmware/test/brief/build/
 apps/clujbus/test/build/
 site/dist/
 apps/dist/
