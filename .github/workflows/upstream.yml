@@ -1,0 +1,26 @@
+name: Upstream
+
+# Each Monday: Sticky OS's new commits, and where a merge would conflict, in
+# one issue (.github/scripts/upstream-check.sh). It never merges.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: upstream check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Compare dev with Sticky OS's main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/upstream-check.sh
