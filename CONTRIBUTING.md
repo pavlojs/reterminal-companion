@@ -121,6 +121,7 @@ What each section needs:
 | Tutor | every exercise and lesson, in every language | `firmware/test/tutor7/run.sh` |
 | Bus | the Bus app's stop codes and its TfL and NextBuses parsers | `firmware/test/bus/run.sh` |
 | AI spend | reading OpenRouter's key, key list and credits replies; how amounts and times read | `firmware/test/spend/run.sh` |
+| Weather away from home | the distance from home, and how it reads | `firmware/test/here/run.sh` |
 | ClujBus (an app) | Romania's time zone (summer time's boundaries), the 20 minute window (day types, midnight, 24:xx tails, the direction filter, line 21's swap), the lists' order, the generated timetables | `apps/clujbus/test/run.sh` |
 | Installed apps | where apps go (the board's quota and the room kept free, the card), the card going in and out, moving, the hidden and stopped lists | `firmware/sticky-os/test/run.sh` |
 | Setup app and site | the setup app against a simulated board, the pages | `node test/run.mjs` in `site/` |
@@ -172,8 +173,8 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   reading OpenRouter's spend replies (plain C++, tested on a computer:
   `firmware/test/spend/run.sh`); `jsonscan.*` the small JSON reader such
   plain C++ code reads replies with; `here.*` how far the town found away
-  from home is from home, and how that reads (plain C++); `recipes.*` the
-  recipe JSON (the
+  from home is from home, and how that reads (plain C++, tested on a
+  computer: `firmware/test/here/run.sh`); `recipes.*` the recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths

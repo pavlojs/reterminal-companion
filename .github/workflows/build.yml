@@ -79,6 +79,8 @@ jobs:
         run: firmware/test/voicequeue/run.sh
       - name: AI spend (OpenRouter's replies, amounts, times)
         run: firmware/test/spend/run.sh
+      - name: Weather away from home (the distance from home, as it reads)
+        run: firmware/test/here/run.sh
 
   site:
     runs-on: ubuntu-latest
