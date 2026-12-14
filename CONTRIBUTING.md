@@ -123,6 +123,7 @@ What each section needs:
 | Bus | the Bus app's stop codes and its TfL and NextBuses parsers | `firmware/test/bus/run.sh` |
 | AI spend | reading OpenRouter's key, key list and credits replies; how amounts and times read | `firmware/test/spend/run.sh` |
 | Weather away from home | the distance from home, and how it reads | `firmware/test/here/run.sh` |
+| Page in a browser | names on the card, the paths a request may name, a note's text, the Host, Origin and Cookie headers, HTML, the notes as Markdown | `firmware/test/web/run.sh` |
 | ClujBus (an app) | Romania's time zone (summer time's boundaries), the 20 minute window (day types, midnight, 24:xx tails, the direction filter, line 21's swap), the lists' order, the generated timetables | `apps/clujbus/test/run.sh` |
 | Calculator (an app) | the sums (× and ÷ first, what shows after an operator, = again, percent, the sign, back), a double's error kept out of results (0.1 + 0.2 − 0.3 = 0), numbers as text (12 digits, E notation, Error), the decimal comma, a million random keys; the app with a stand-in firmware: every key where it's drawn, nothing drawn off the screen or out of the display, OK, saved state | `apps/calc/test/run.sh` |
 | Installed apps | where apps go (the board's quota and the room kept free, the card), the card going in and out, moving, the hidden and stopped lists | `firmware/sticky-os/test/run.sh` |
@@ -178,8 +179,8 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   from home is from home, and how that reads (plain C++, tested on a
   computer: `firmware/test/here/run.sh`); `web.*` the page in a browser
   (Settings > Page in a browser: the notes and the books on the card) and
-  `webtext.*` what it checks and how it writes (plain C++); `recipes.*` the
-  recipe JSON (the
+  `webtext.*` what it checks and how it writes (plain C++, tested on a
+  computer: `firmware/test/web/run.sh`); `recipes.*` the recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths

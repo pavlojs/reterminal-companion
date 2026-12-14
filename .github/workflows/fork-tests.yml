@@ -27,3 +27,5 @@ jobs:
         run: firmware/test/spend/run.sh
       - name: Weather away from home (the distance from home, as it reads)
         run: firmware/test/here/run.sh
+      - name: Page in a browser (names, paths, headers, the Markdown)
+        run: firmware/test/web/run.sh
