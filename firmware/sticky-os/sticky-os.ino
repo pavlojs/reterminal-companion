@@ -125,6 +125,7 @@
 #include "here.h"
 #include "net.h"
 #include "notes.h"
+#include "web.h"
 #include "photos.h"
 #include "photostore.h"
 #include "pins.h"
@@ -287,7 +288,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Background refresh has its own subpage and five pickers.
 enum SettingsPage {
   SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE,
-  SP_REFRESH, SP_REFRESH_FREQ, SP_REFRESH_START, SP_REFRESH_END, SP_REFRESH_TARGET, SP_REFRESH_BATTERY, SP_LOCK
+  SP_REFRESH, SP_REFRESH_FREQ, SP_REFRESH_START, SP_REFRESH_END, SP_REFRESH_TARGET, SP_REFRESH_BATTERY, SP_LOCK, SP_WEB
 };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
@@ -3517,6 +3518,18 @@ static std::vector<ListRow> settingsRows() {
           T(wifiForgetArmed ? S_FORGET_KEEP : S_FORGET_HINT));
       return rows;
     }
+    case SP_WEB: {  // the page in a browser (web.h): where it is and the code; it runs while this is on screen
+      add(ROW_BACK, -1, -1, T(S_WEB_ROW), "");
+      if (!webRunning()) {
+        add(ROW_INFO, -1, -1, T(S_STATUS), T(netUp() ? S_BOOT_STARTING : S_WEB_NO_WIFI));
+        return rows;
+      }
+      add(ROW_INFO, -1, -1, T(S_WEB_ADDRESS), "http://" + netAddress() + "/");
+      if (webMdnsHost().length()) add(ROW_INFO, -1, -1, T(S_WEB_OR), "http://" + webMdnsHost() + "/");
+      add(ROW_INFO, -1, -1, T(S_WEB_CODE), webCode());
+      add(ROW_INFO, -1, -1, T(S_STATUS), T(S_WEB_WHILE));
+      return rows;
+    }
     case SP_UPDATE: {
       // This version, what the last check said and when, the newest
       // release to install with its notes, Check now, and the auto switch.
@@ -3574,6 +3587,7 @@ static std::vector<ListRow> settingsRows() {
     String status = updCheckAsk || u.state == UPD_CHECKING ? String(T(S_CHECKING)) : u.status;
     add(ROW_LINK, SP_UPDATE, SI_UPDATE, T(S_SET_UPDATE), String(updVersion()) + ". " + status);
   }
+  add(ROW_LINK, SP_WEB, SI_WIFI, T(S_WEB_ROW), T(S_WEB_ROW_HINT));
   add(ROW_LINK, 103, SI_SETUP, T(S_CONNECT_SETUP), TF(S_CONNECT_SETUP_HINT, SETUP_URL_SHORT));
   add(ROW_LINK, 102, SI_ABOUT, T(S_ABOUT_DEVICE), T(S_ABOUT_DEVICE_HINT));
   return rows;
@@ -7092,6 +7106,11 @@ static void devCommands() {
       qrCommand(line.substring(2));
     } else if (line == "clujbus" || line.startsWith("clujbus ")) {  // the ClujBus app's state and test commands (clujbus.ino)
       clujBusCommand(line.substring(7));  // clujbus_legacy.ino
+    } else if (line == "web") {  // Settings > Page in a browser, as a tap there opens it
+      openApp(APP_SETTINGS);
+      settingsOpenPage(SP_WEB);
+    } else if (line == "web code") {  // the page's code, for a test from a computer (it's on the screen too)
+      Serial.printf("web: code %s\n", webRunning() ? webCode().c_str() : "none, the page isn't open");
     } else if (line == "away on" || line == "away off") {  // Weather: as if on a network other than home's (testing, until a restart)
       weatherTestAway(line == "away on");
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 AI spend, 13 Bus), as OK in it does
@@ -7603,6 +7622,21 @@ void loop() {
   // Bluetooth setup mode: the setup app's requests, the pairing, the
   // countdown. OK or the Leave button ends it (action(), tap()).
   if (setupMode) bleProvTick();
+  // The page in a browser (web.h): on while its Settings page is on screen, unlocked, on WiFi.
+  bool webWanted = screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_WEB && !lockedNow && netUp();
+  if (webWanted != webRunning()) {
+    if (webWanted) webStart(deviceName());
+    else webStop();
+    if (screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_WEB) render(false);
+  }
+  if (webRunning()) {
+    if (webTick()) render(false);  // five wrong codes: the new one
+    // Left alone half an hour, no request and no touch: back to Settings, so the page closes and the board may sleep.
+    if (millis() - webLastHit() > 30 * 60000UL && millis() - lastActivity > 30 * 60000UL) {
+      settingsPage = SP_MAIN, listPage = 0;
+      render(false);
+    }
+  }
 
   if (touchOk) {
     // A touch acts when the finger lifts: little movement is a tap, more is a swipe.
@@ -7769,7 +7803,7 @@ void loop() {
   int sleepMin = SLEEP_MINUTES[settings.sleepChoice];
   // Not while an update installs or a voice note is being worked on: it waits for them.
   if (sleepMin && !now.usb && !timerRunning && !setupMode && millis() - lastActivity > sleepMin * 60000UL &&
-      !voiceBusy && !wifiBusy && updInfo().state == UPD_IDLE)
+      !voiceBusy && !wifiBusy && updInfo().state == UPD_IDLE && !webRunning())
     deepSleep();
 
   // Once a minute: fresh readings, anything due from the network, and the new time on screen.

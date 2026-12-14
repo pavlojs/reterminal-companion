@@ -598,6 +598,30 @@ delete it; the books are got ready again when opened (your places and
 bookmarks go with it). When the card fills, the board makes room by
 removing the ready copies of finished books first.
 
+## The page in a browser
+
+*Settings → Page in a browser* (under Advanced) lets a computer or a phone on
+the same network see the notes and the books on the card. The screen shows
+the board's address (and its name ending in `.local`) and a 6-digit code:
+open the address in a browser and type the code.
+
+- **Notes**: tick and untick a task, change a note's words, delete it, add a
+  note or a task (40 items at most, as on the board), and *Download as
+  Markdown*: the tasks as `- [ ]` and `- [x]`, the notes as a list.
+- **Books**: *Send to the card* takes EPUB, MOBI, AZW3, FB2, PDF and text
+  files, several at once. The board reads each book's author and title and
+  files it as `books/Author/Title.epub`; a book without them keeps its own
+  name in `books/`, and a name already taken gets ` (2)`. Each book on the
+  card can be deleted; the page asks once more first.
+
+The page works only while its screen is open on the board: leaving that
+screen, the board locking or WiFi dropping closes it, and the code and the
+browser's sign-in end with it. While it's open the board doesn't sleep on
+battery; left half an hour with no request and no touch, the board goes back
+to Settings by itself. Five wrong codes make a new one on the screen. It's
+plain HTTP on your own network, like a router's page: use it on networks you
+trust.
+
 ## Photos
 
 The setup app's **Photos** page (over the cable, or Bluetooth in setup

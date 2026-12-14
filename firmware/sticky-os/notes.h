@@ -20,6 +20,13 @@ void notesDemo(bool on);  // screenshots: show made-up items (never saved) inste
 void notesToggle(int index);          // tick or untick a task; saved at once
 void notesSetTask(int index, bool task);  // a note becomes a task, or the other way; saved
 void notesDelete(int index);          // saved at once
+// The page in a browser (web.h): the list's generation, which changes with
+// every change, so a page made from an older list asks again instead of
+// changing the wrong item; a text changed; an item added at the end (false
+// when the list is full). Saved at once.
+uint32_t notesGen();
+void notesSetText(int index, const String &text);
+bool notesAdd(bool task, const String &text);
 
 // What the last answer added (NOTE_NEW) or ticked (NOTE_CHANGED) stays
 // marked on screen for a while: the Notes screen clears the marks when the

@@ -361,6 +361,37 @@ S(S_SET_BOARD, "BOARD")  // a Settings heading: the board itself (WiFi, language
 S(S_SET_ADVANCED, "ADVANCED")  // a Settings heading: updates, the setup app, About (the setup app's Advanced)
 S(S_CONNECT_SETUP, "Connect to the setup app")
 S(S_CONNECT_SETUP_HINT, "USB: plug in and open %s. Tap here for Bluetooth.")
+S(S_WEB_ROW, "Page in a browser")  // Settings, Advanced: the page with the notes and books (web.h)
+S(S_WEB_ROW_HINT, "Notes and books from a computer on this network")
+S(S_WEB_ADDRESS, "Open in a browser")  // a label: the board's address under it
+S(S_WEB_OR, "Or")  // a label: the board's name.local under it
+S(S_WEB_CODE, "Code")  // a label: the 6 digits a browser asks for
+S(S_WEB_WHILE, "On while this screen is open")
+S(S_WEB_NO_WIFI, "Connect to WiFi first")
+S(S_W_SIGN_IN, "Type the code from the board's screen")  // the page in a browser, from here on: a heading over the code's box
+S(S_W_WRONG, "Wrong code.")
+S(S_W_NEW_CODE, "Five wrong codes: the board shows a new one now.")
+S(S_W_WHILE_OPEN, "The page works while its screen is open on the board.")  // at the foot of the page
+S(S_W_ADD, "Add")  // a button: a new note
+S(S_W_AS_TASK, "a task")  // beside a tick box: the new note is a task
+S(S_W_TICK, "Done or not")  // a task's tick, for a screen reader
+S(S_W_SAVE, "Save")  // a button: a note's changed text
+S(S_W_MARKDOWN, "Download as Markdown")  // a link: the notes as a .md file
+S(S_W_TASKS, "Tasks")  // a heading in the Markdown
+S(S_W_FULL, "The list is full: %d items at most.")
+S(S_W_CHANGED, "The list changed on the board meanwhile: here it is again.")
+S(S_W_UPLOAD, "Send to the card")  // a button: the chosen books go to the microSD card
+S(S_W_UPLOAD_HINT, "EPUB, MOBI, AZW3, FB2, PDF or text. The board files each book under its author.")
+S(S_W_NO_CARD, "No microSD card in the board.")
+S(S_W_NO_BOOKS, "No books on the card yet.")
+S(S_W_SAVED_AS, "Saved as %s")  // %s: where the book went, "Author/Title.epub"
+S(S_W_NOT_A_BOOK, "%s: not a book the board reads.")  // %s: a file's name
+S(S_W_NO_ROOM, "Not enough room on the card for %s.")
+S(S_W_NOT_SAVED, "%s couldn't be saved.")
+S(S_W_NOT_THERE, "%s isn't on the card.")
+S(S_W_DELETED, "Deleted %s")
+S(S_W_DELETE_ASK, "Delete %s from the card?")  // asked once before a book is deleted
+S(S_W_DELETE_SURE, "Delete for good")  // the button that deletes it
 S(S_ABOUT_DEVICE, "About this device")
 S(S_ABOUT_DEVICE_HINT, "Firmware, memory, battery, sensors, network")
 S(S_BOOT_STARTING, "Starting...")  // the boot screen, under the logo: 12pt, centred

@@ -56,6 +56,7 @@ without touching the board:
 | `note open <n>` | Notes, with the item on row n open full screen (0 the first, in the list's order: open tasks, notes, finished tasks) |
 | `note type <words>` | Notes: the words sent as a typed note, as the keyboard's Done does: the AI answers and the list changes (in demo mode nothing is saved). Handy for trying the AI in another language |
 | `note ai <lines>` | applies `<lines>` to the Notes list as if the AI had answered them, `\|` between lines, e.g. `note ai TASK: Buy eggs\|TASK: Buy bread\|DONE: 1\|SAY: Added eggs and bread.` (numbers count from 1 in the order the items were added, as the AI sees the list, not the order shown). The new items get their *NEW* pill; in demo mode nothing is saved. Prints `note: <the SAY line>` |
+| `web`, `web code` | Settings > Page in a browser, as a tap there opens it; the page's code, to test from a computer |
 | `away on`, `away off` | Weather: as if on a network other than the first saved one (away from home), until a restart |
 | `fetch <n>` | fetch now for app n (1 Weather, 2 Calendar, 6 AI spend, 13 Bus UK), as OK in it does |
 | `bus`, `bus next` | the Bus UK app's stops: `bus: <n> stops, showing <i>; <n> NextBuses requests today`, then each stop's code, source, name, departures and age, its last error, and a line a departure (`bus:   214 20:22 live Highgate Village`); `next` switches to the other stop, as a tap does; `up` and `down` turn the later pages, as a swipe does. `demo on` shows a made-up stop |
@@ -175,7 +176,10 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   `firmware/test/spend/run.sh`); `jsonscan.*` the small JSON reader such
   plain C++ code reads replies with; `here.*` how far the town found away
   from home is from home, and how that reads (plain C++, tested on a
-  computer: `firmware/test/here/run.sh`); `recipes.*` the recipe JSON (the
+  computer: `firmware/test/here/run.sh`); `web.*` the page in a browser
+  (Settings > Page in a browser: the notes and the books on the card) and
+  `webtext.*` what it checks and how it writes (plain C++); `recipes.*` the
+  recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths

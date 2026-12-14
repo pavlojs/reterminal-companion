@@ -127,6 +127,21 @@ void notesDelete(int index) {
   save();
 }
 
+uint32_t notesGen() { return listGen; }
+
+void notesSetText(int index, const String &text) {
+  if (index < 0 || index >= (int)items.size() || !text.length()) return;
+  items[index].text = text;
+  save();
+}
+
+bool notesAdd(bool task, const String &text) {
+  if (items.size() >= MAX_ITEMS || !text.length()) return false;
+  items.push_back({task, false, text, (uint32_t)time(nullptr)});
+  save();
+  return true;
+}
+
 
 static uint32_t markedAt;
 bool notesMarked() {
