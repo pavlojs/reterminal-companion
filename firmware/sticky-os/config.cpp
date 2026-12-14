@@ -55,6 +55,10 @@ static const CfgKey KEYS[] = {
   {"update.url",          "upd_url",     CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Release feed URL (empty: GitHub)"},
   {"quotes.online",       "quote_online",CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Quote of the Day from ZenQuotes (off: the board's own list)"},
   {"games.ai",            "games_ai",    CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Quiz and Adventure ask the AI (off: the board's own quiz and story)"},
+  {"today.auto",          "tdy_auto",    CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Comes up by itself at its hour"},
+  {"today.hour",          "tdy_hour",    CFG_INT,    false, CHK_TEXT,   0,    23,    "7",                      "Its hour (0..23)"},
+  {"today.ai",            "tdy_ai",      CFG_BOOL,   false, CHK_TEXT,   0,    0,     "false",                  "A sentence from the AI about the day"},
+  {"today.url",           "tdy_url",     CFG_STR,    true,  CHK_URL,    0,    300,   "",                       "Text from your own address"},
   {"refresh.interval",    "ref_int",     CFG_STR,    false, CHK_REFRESH_INT, 2, 8,  "off",                    "Background refresh frequency while asleep"},
   {"refresh.start_hour",  "ref_start",   CFG_INT,    false, CHK_TEXT,   0,    23,    "7",                      "Start of active refresh window (0..23)"},
   {"refresh.end_hour",    "ref_end",     CFG_INT,    false, CHK_TEXT,   0,    23,    "22",                     "End of active refresh window (0..23; equal to start: 24/7)"},
@@ -234,6 +238,21 @@ static const struct {
                    "its internet address (ip-api.com, once for each network) and shows that everywhere, with how far it is "
                    "from home; in Weather, a sideways swipe shows home. On a phone's mobile data that town is your "
                    "operator's, which can be far off. Off: always home."},
+  {"today.auto", "On: at its hour, Today comes up by itself, from any screen, once a day. Asleep, the board wakes for "
+                 "it, fetches the weather, the calendar and the text from your address, draws Today and goes back to "
+                 "sleep; not when the battery is under Background refresh's minimum. Awake (on USB power it never "
+                 "sleeps), it switches to Today once nobody has touched it for 10 minutes and nothing is going on: the "
+                 "timer, a recording, the page in a browser. Hidden from the home screen, it never comes up by itself."},
+  {"today.ai", "Off unless you turn it on. On: each time Today is made (at its hour, the first time you open it in a "
+               "day, and on OK), the board sends your AI service the town and today's weather, the times, titles and "
+               "places of today's events, and your open tasks, and shows its one or two sentences at the top. It uses "
+               "the model that sorts notes: one short request, about what sorting a note costs. Off: Today sends "
+               "nothing to the AI."},
+  {"today.url", "Optional. Each time Today is made, the board fetches this address and shows the text it returns: "
+                "plain text, or JSON with a \"text\" string, such as an n8n flow's Respond to Webhook or a script of "
+                "your own. At most 4 KB. https:// is checked against your own CA when one is set (MQTT), else the "
+                "public ones; use http:// only on your own network. Kept as secret as a key, since such an address "
+                "often carries one."},
 };
 
 namespace cfg {

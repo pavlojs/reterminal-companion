@@ -122,6 +122,7 @@
 #include "influx.h"
 #include "json.h"
 #include "lock.h"
+#include "brief.h"
 #include "here.h"
 #include "net.h"
 #include "notes.h"
@@ -264,19 +265,19 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_SPEND, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_QR, APP_CLUJBUS, APP_SDAPPS, APP_COUNT };
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_QR, APP_CLUJBUS, APP_SDAPPS, APP_BRIEF, APP_COUNT };
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "AI spend", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus UK", "QR", "ClujBus", "SD apps"};
+                                        "Quote", "Recipes", "Games", "Books", "Bus UK", "QR", "ClujBus", "SD apps", "Today"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_SPEND, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS, S_APP_QR, S_APP_CLUJBUS, S_APP_SDAPPS};
+                                   S_APP_BUS, S_APP_QR, S_APP_CLUJBUS, S_APP_SDAPPS, S_APP_BRIEF};
 // Installed apps (sdapps.ino) have numbers from APP_PKG on: APP_PKG + their place in its list.
 // One runs in the APP_SDAPPS slot, which has no icon of its own.
 static const int APP_PKG = 64;
 static const char *sdPkgName(int k);
 #define appName(a) ((a) >= APP_PKG ? sdPkgName((a) - APP_PKG) : T(APP_LABELS[a]))  // a macro: Arduino puts its prototypes above the first function
-static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS,
+static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_BRIEF, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS,
                                          APP_BOOKS, APP_BUS, APP_CLUJBUS, APP_SDAPPS, APP_QR, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_SPEND, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
@@ -288,7 +289,8 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Background refresh has its own subpage and five pickers.
 enum SettingsPage {
   SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE,
-  SP_REFRESH, SP_REFRESH_FREQ, SP_REFRESH_START, SP_REFRESH_END, SP_REFRESH_TARGET, SP_REFRESH_BATTERY, SP_LOCK, SP_WEB
+  SP_REFRESH, SP_REFRESH_FREQ, SP_REFRESH_START, SP_REFRESH_END, SP_REFRESH_TARGET, SP_REFRESH_BATTERY, SP_LOCK, SP_WEB,
+  SP_BRIEF, SP_BRIEF_HOUR
 };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
@@ -386,7 +388,7 @@ static bool revertNotice;  // the settings went back by themselves (cfg::reverte
 static bool serialVoice;   // the serial "voice" command waits for its note
 static bool recipeJob;     // the notes task is writing a recipe, not changing the list (Recipes)
 // A job for the list (a note, typed or spoken, or dictation): not a recipe's, not a game's.
-static bool noteJobPending() { return notesPending() && !recipeJob && notesKind() != JOB_GAME; }
+static bool noteJobPending() { return notesPending() && !recipeJob && notesKind() != JOB_GAME && notesKind() != JOB_BRIEF; }
 enum RecipeMode { RM_LIST, RM_OPEN, RM_TYPING };
 static int recipeMode = RM_LIST;  // Recipes: the saved list, one open, or the keyboard
 static long hourlyDate;           // Weather: the day whose hours are open (20261114); 0: the app's own screen
@@ -2722,7 +2724,7 @@ static const char *noteButtons[4];
 static int okHint() {
   if (screen != SCREEN_APP || setupMode || lockedNow || lockPadUp || revertNotice) return -1;
   switch (app) {
-    case APP_CLOCK: case APP_SPEND: return S_OK_REFRESH;
+    case APP_CLOCK: case APP_SPEND: case APP_BRIEF: return S_OK_REFRESH;
     case APP_WEATHER: return hourlyDate ? S_BACK : S_OK_REFRESH;
     case APP_PHOTOS: return photoTotal() > 1 ? S_OK_NEXT_PHOTO : -1;
     case APP_QUOTE: return S_QUOTE_NEW;
@@ -3276,6 +3278,7 @@ static RefreshScreenKind currentRefreshScreen() {
   if (screen == SCREEN_APP) {
     if (app == APP_WEATHER) return REFRESH_SCREEN_WEATHER;
     if (app == APP_CALENDAR) return REFRESH_SCREEN_CALENDAR;
+    if (app == APP_BRIEF) return REFRESH_SCREEN_CALENDAR;  // Today: its weather and events, refreshed as Calendar's are
   }
   return REFRESH_SCREEN_OTHER;
 }
@@ -3374,6 +3377,26 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_INFO, -1, -1, "", T(S_SET_REFRESH_HINT));
       return rows;
     }
+    case SP_BRIEF: {  // Today (briefapp.ino): settings the setup app also sets, but for the address
+      bool autoOn = cfg::flag("today.auto"), ai = cfg::flag("today.ai");
+      add(ROW_BACK, -1, -1, T(S_APP_BRIEF), "");
+      add(ROW_SWITCH, 120, -1, T(S_BRIEF_AUTO), briefSummary(), autoOn);
+      if (autoOn) {
+        snprintf(v, sizeof v, "%02d:00", briefHour());
+        add(ROW_LINK, SP_BRIEF_HOUR, -1, T(S_BRIEF_HOUR), v);
+      }
+      add(ROW_SWITCH, 121, -1, T(S_BRIEF_AI), T(!notesAiConfigured() ? S_BRIEF_AI_NO_KEY : ai ? S_BRIEF_AI_ON : S_BRIEF_AI_OFF), ai);
+      add(ROW_INFO, -1, -1, T(S_BRIEF_URL), T(cfg::isSet("today.url") ? S_BRIEF_URL_ON : S_BRIEF_URL_OFF));
+      if (autoOn) add(ROW_INFO, -1, -1, "", T(S_BRIEF_HINT));
+      return rows;
+    }
+    case SP_BRIEF_HOUR:
+      add(ROW_BACK, -1, -1, T(S_BRIEF_HOUR), "");
+      for (int h = 0; h < 24; h++) {
+        snprintf(v, sizeof v, "%02d:00", h);
+        add(ROW_RADIO, h, -1, v, "", briefHour() == h);
+      }
+      return rows;
     case SP_REFRESH_FREQ: {
       RefreshConfig rc = loadRefreshConfig();
       add(ROW_BACK, -1, -1, T(S_SET_REFRESH_FREQ), "");
@@ -3581,6 +3604,7 @@ static std::vector<ListRow> settingsRows() {
   add(ROW_LINK, SP_APPS, SI_APPS, T(S_HOME_SCREEN), v);
   add(ROW_SWITCH, 104, 100 + APP_QUOTE, T(S_QUOTES_ONLINE), T(cfg::flag("quotes.online") ? S_QUOTES_ON : S_QUOTES_OFF), cfg::flag("quotes.online"));
   add(ROW_SWITCH, 105, 100 + APP_GAMES, T(S_GAMES_AI), T(cfg::flag("games.ai") ? S_GAMES_AI_ON : S_GAMES_AI_OFF), cfg::flag("games.ai"));
+  add(ROW_LINK, SP_BRIEF, 100 + APP_BRIEF, T(S_APP_BRIEF), briefSummary());
   add(ROW_HEADER, -1, -1, T(S_SET_ADVANCED), "");
   {
     UpdInfo u = updInfo();
@@ -3608,7 +3632,7 @@ static void settingsOpenPage(int page) {
   settingsPage = page;
   listPage = 0;
   if (page == SP_LANGUAGE || page == SP_REFRESH_START || page == SP_REFRESH_END || page == SP_REFRESH_FREQ ||
-      page == SP_REFRESH_BATTERY) {  // open on the page with the chosen value
+      page == SP_REFRESH_BATTERY || page == SP_BRIEF_HOUR) {  // open on the page with the chosen value
     std::vector<ListRow> rows = settingsRows();
     std::vector<int> starts = listPages(rows);
     for (size_t i = 0; i < rows.size(); i++)
@@ -3623,6 +3647,7 @@ static void settingsOpenPage(int page) {
 // Back one page: WiFi and Background refresh pickers go back to their page, the rest to the main list.
 static void settingsBack() {
   if (settingsPage == SP_WIFI_SCAN || settingsPage == SP_WIFI_NET) return settingsOpenPage(SP_WIFI);
+  if (settingsPage == SP_BRIEF_HOUR) return settingsOpenPage(SP_BRIEF);
   if (settingsPage == SP_REFRESH_FREQ || settingsPage == SP_REFRESH_START || settingsPage == SP_REFRESH_END ||
       settingsPage == SP_REFRESH_TARGET || settingsPage == SP_REFRESH_BATTERY)
     return settingsOpenPage(SP_REFRESH);
@@ -3746,6 +3771,10 @@ static void settingsTap(int y) {
         refreshSetInt("refresh.min_battery", r.id);
         return settingsOpenPage(SP_REFRESH);
       }
+      if (settingsPage == SP_BRIEF_HOUR) {
+        briefSetHour(r.id);
+        return settingsOpenPage(SP_BRIEF);
+      }
       if (settingsPage == SP_LOCK) {  // when it locks by itself: the page stays, with its other rows
         lockSetAfter(r.id);
         return render(false);
@@ -3784,6 +3813,10 @@ static void settingsTap(int y) {
         bool ok = pj::parse(text, strlen(text), val) && cfg::setInPlace(key, val, err);
         Serial.printf("settings: %s %s%s%s\n", key, text, ok ? "" : ": ", err.c_str());
         if (r.id == 104) quoteReset();  // the day's again, from where it now comes
+        break;
+      } else if (settingsPage == SP_BRIEF && (r.id == 120 || r.id == 121)) {  // today.auto, today.ai
+        if (r.id == 121 && !r.on && !notesAiConfigured()) return render(false);  // no AI key: nothing to turn on
+        briefSetFlag(r.id == 120 ? "today.auto" : "today.ai", !r.on);
         break;
       } else if (settingsPage == SP_UPDATE && r.id == 602) {  // a setting (update.auto), not a UI preference
         String err;
@@ -4002,6 +4035,19 @@ static void appIcon(int a, int cx, int cy, int s) {
       canvas->fillTriangle(x + t, y + h - t, x + w * 38 / 100, y + h * 40 / 100, x + w * 66 / 100, y + h - t, INK);
       canvas->fillTriangle(x + w * 45 / 100, y + h - t, x + w * 70 / 100, y + h * 55 / 100, x + w - t, y + h - t, INK);
       canvas->fillCircle(x + w * 74 / 100, y + h * 30 / 100, s / 12, INK);
+      break;
+    }
+    case APP_BRIEF: {  // the sun coming up over the horizon: the day ahead
+      int hy = cy + r / 4, sr = r * 45 / 100;
+      canvas->fillCircle(cx, hy, sr, INK);
+      canvas->fillCircle(cx, hy, sr - t, PAPER);
+      canvas->fillRect(cx - sr - 1, hy, 2 * sr + 3, sr + 1, PAPER);  // below the horizon: hidden
+      for (int i = 1; i <= 5; i++) {  // its rays, from 30 to 150 degrees
+        float ang = i * PI / 6;
+        thickLine(cx + cos(ang) * (sr + 6), hy - sin(ang) * (sr + 6), cx + cos(ang) * (r - 1), hy - sin(ang) * (r - 1), t - 1);
+      }
+      canvas->fillRect(cx - r, hy, 2 * r, t, INK);          // the horizon
+      canvas->fillRect(cx - r / 2, hy + t + 7, r, t, INK);  // and a shorter line under it
       break;
     }
     case APP_SPEND: {  // a gauge: how much of the key's limit is spent
@@ -4828,13 +4874,7 @@ static void serviceHourly() {
   bool ok = fetchHourly(date, day, error, tag & 1);
   day.place = tag;
   xSemaphoreTake(dataLock, portMAX_DELAY);
-  if (ok && hourlyCache && tag == hourlyPlaceTag()) {  // still the place on screen
-    int slot = 0;  // the same day of the same place again, else an empty slot, else the oldest
-    for (int i = 0; i < HOURLY_DAYS; i++)
-      if ((hourlyCache[i].date == date && hourlyCache[i].place == tag) || !hourlyCache[i].date) { slot = i; break; }
-      else if (hourlyCache[i].at < hourlyCache[slot].at) slot = i;
-    hourlyCache[slot] = day;
-  }
+  if (ok && tag == hourlyPlaceTag()) hourlyKeep(day);  // still the place on screen (briefapp.ino keeps them)
   hourlyError = ok ? String() : error;
   xSemaphoreGive(dataLock);
   if (hourlyAsk == date) hourlyAsk = 0;
@@ -5793,6 +5833,7 @@ static void render(bool full) {
       if (booksDraw(fs)) return;  // the cover went up in greys by itself
       break;
     case APP_SPEND: xSemaphoreTake(dataLock, portMAX_DELAY); drawSpend(); xSemaphoreGive(dataLock); break;
+    case APP_BRIEF: xSemaphoreTake(dataLock, portMAX_DELAY); drawBrief(); xSemaphoreGive(dataLock); break;
     case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
     case APP_QR: drawQrApp(); break;
     case APP_SDAPPS: drawSdApps(); break;
@@ -6037,6 +6078,8 @@ static void deepSleep(bool redraw) {
   RefreshContext rctx = makeRefreshContext();
   RefreshScreenKind rscr = currentRefreshScreen();
   uint32_t wakeAfterS = refreshScreenEligible(rc.target, rscr) ? refreshNextWakeSeconds(rc, rctx) : 0;
+  uint32_t briefS = briefNextWakeS(rc, rctx);  // Today's hour (briefapp.ino)
+  if (briefS && (!wakeAfterS || briefS < wakeAfterS)) wakeAfterS = briefS;
   if (wakeAfterS > 0) {
     esp_sleep_enable_timer_wakeup((uint64_t)wakeAfterS * 1000000ULL);
     Serial.printf("power: deep sleep, a button or timer in %lu s (fails %u, battery %d%%%s)\n",
@@ -6328,6 +6371,8 @@ static void netTask(void *) {
         fetchDone[which] = true;
       }
       serviceWifiAsks();
+      if (netUp()) serviceBrief();  // only while Today is being made (briefapp.ino)
+      serviceWifiAsks();
       if (netUp()) busNetTick();  // only while Bus is on screen, or asked (busapp.ino)
       serviceWifiAsks();
       if (netUp()) sdHostNetTick();  // only while an installed app that takes messages is on screen (sdapps.ino)
@@ -6468,6 +6513,7 @@ static void notesPoll() {
   spendSoonAt = max<uint32_t>(millis() + 60000, 1);  // a minute on, OpenRouter has counted what the job cost
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
+  if (kind == JOB_BRIEF) return briefAiArrived(say, raw);
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();
   if (kind == JOB_DICTATE) {
@@ -6552,6 +6598,7 @@ static void openApp(int next) {
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
   if (app == APP_BUS) busPage = 0;       // it opens on the live times
+  if (app == APP_BRIEF) briefOpened();  // the first time in a day: made
   if (app == APP_SDAPPS) sdAppsOpen(pkg);  // checked afresh, all its files, then started
   Serial.printf("app: %s\n", app == APP_SDAPPS ? sdBarTitle() : APP_NAMES[app]);
   fetchFor(app, false);  // nothing to show yet: ask for it; the screen redraws when it arrives
@@ -6686,6 +6733,7 @@ static void action() {  // OK, or a tap in the middle of the screen
     return;
   }
   if (app == APP_SDAPPS) return sdAppsOk();    // to the app on the card; else a full refresh
+  if (app == APP_BRIEF) return briefOk();      // everything again, the AI's sentence too
   if (app == APP_BUS) busPage = 0;  // OK: back to now, and fetch
   readSensors();
   fetchFor(app, true);
@@ -7111,6 +7159,8 @@ static void devCommands() {
       settingsOpenPage(SP_WEB);
     } else if (line == "web code") {  // the page's code, for a test from a computer (it's on the screen too)
       Serial.printf("web: code %s\n", webRunning() ? webCode().c_str() : "none, the page isn't open");
+    } else if (line == "brief" || line.startsWith("brief ")) {  // Today: what it holds; "now": its hour; "due": wake for it (briefapp.ino)
+      briefCommand(line.substring(5));
     } else if (line == "away on" || line == "away off") {  // Weather: as if on a network other than home's (testing, until a restart)
       weatherTestAway(line == "away on");
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 AI spend, 13 Bus), as OK in it does
@@ -7187,6 +7237,9 @@ static void devCommands() {
     } else if (line == "settings lock") {  // Settings, its Screen lock page
       openApp(APP_SETTINGS);
       settingsOpenPage(SP_LOCK);
+    } else if (line == "settings today") {  // Settings, its Today page (briefapp.ino)
+      openApp(APP_SETTINGS);
+      settingsOpenPage(SP_BRIEF);
     } else if (line == "settings refresh") {  // Settings, its Background refresh page
       openApp(APP_SETTINGS);
       settingsOpenPage(SP_REFRESH);
@@ -7355,6 +7408,7 @@ static void silentRefreshTask(void *arg) {
 static bool runSilentRefresh(bool &screenOk, bool &notesInited, bool &netInited, bool manual = false) {
   Serial.println(manual ? "refresh: DOWN pressed while asleep" : "refresh: silent timer wake");
   if (anyButtonPressed()) return true;
+  if (!manual && briefWakeIsMine()) return runSilentBrief(screenOk, notesInited, netInited);  // Today's hour (briefapp.ino)
 
   RefreshConfig rc = loadRefreshConfig();
   RefreshContext rctx = makeRefreshContext();
@@ -7415,8 +7469,8 @@ static bool runSilentRefresh(bool &screenOk, bool &notesInited, bool &netInited,
     readSensors();  // fresh indoor climate + SSD2677 waveform temperature
     setRotation(wantedRotation());
   }
-  if (screen == SCREEN_HOME && !notesInited) {
-    notesBegin();  // keeps the open-tasks badge accurate on the Home screen
+  if ((screen == SCREEN_HOME || (screen == SCREEN_APP && app == APP_BRIEF)) && !notesInited) {
+    notesBegin();  // keeps the open-tasks badge accurate on the Home screen, and Today's tasks
     notesInited = true;
   }
   if (anyButtonPressed()) return true;
@@ -7450,6 +7504,7 @@ void setup() {
   bool timerWake = wakeCause == ESP_SLEEP_WAKEUP_TIMER;
   // DOWN alone woke it: refresh the screen quietly and sleep again, as a timer wake does.
   bool downWake = wakeCause == ESP_SLEEP_WAKEUP_EXT1 && esp_sleep_get_ext1_wakeup_status() == 1ULL << PIN_BTN_DOWN;
+  briefBoot(wakeCause == ESP_SLEEP_WAKEUP_UNDEFINED);  // from off or a restart, its hour, if past, isn't coming now
   if (wakeCause == ESP_SLEEP_WAKEUP_UNDEFINED) {
     rtcWeather = {};
     refreshFailCount = 0;
@@ -7723,6 +7778,7 @@ void loop() {
 
   lockTick();   // the screen lock: its time without a touch, the PIN pad going away
   notesPoll();  // a note's answer has come: apply it and show it
+  briefTick();  // Today: by itself at its hour, and its making (briefapp.ino)
   notesMarksTick();  // what it added stops standing out after a while
   gamesSave();  // a game's progress changed: written here, on the loop
   booksTick();  // Books: the card's scan, a book being got ready, the place written on leaving
@@ -7753,6 +7809,7 @@ void loop() {
       fetchDone[i] = false;
       if (screen == SCREEN_APP && i == app) redraw = true;
       if (screen == SCREEN_HOME && (i == APP_WEATHER || i == APP_CALENDAR || i == APP_SPEND || i == APP_CLOCK)) redraw = true;
+      if (screen == SCREEN_APP && app == APP_BRIEF && (i == APP_WEATHER || i == APP_CALENDAR)) redraw = true;  // Today shows theirs
       if (screen == SCREEN_QUICK && i == APP_SETTINGS) redraw = true;  // WiFi came back
     }
   if (redraw) render(false);

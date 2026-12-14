@@ -476,22 +476,54 @@ static bool takesEffort(const String &model) {
   return !bare.startsWith("gpt-4") && !bare.startsWith("gpt-3");
 }
 
-// The AI's turn, on the job's task: the HTTP status (0: no AI, no WiFi) and its text.
-static int askAi(const String &list, const String &heard, String &out, String &reply) {
+// The AI's plain answer to `input` under `instructions`, on the caller's task
+// (the job's, or a silent wake's): the HTTP status (0: no AI, no WiFi) and its text.
+static int askText(const char *who, const String &instructions, const String &input, String &out, String &reply) {
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
-  String input = "The list now:\n" + (list.length() ? list : String("(empty)\n")) + "\nThe person said: " + heard;
   String model = cfg::str("notes.ai_model");
   bool reasons = takesEffort(model);
   String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
-                "\"max_output_tokens\":2000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions()) +
+                "\"max_output_tokens\":2000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions) +
                 "\",\"input\":\"" + jsonEscape(input) + "\"}";
   uint32_t start = millis();
   int code = post("/v1/responses", "application/json", (const uint8_t *)body.c_str(), body.length(), reply);
   int at = reply.indexOf("\"output_text\"");
   if (code == 200 && at >= 0) out = jsonString(reply, "text", at);
-  Serial.printf("notes: AI answered %d in %lu ms, %u characters\n", code, (unsigned long)(millis() - start), out.length());
+  Serial.printf("%s: AI answered %d in %lu ms, %u characters\n", who, code, (unsigned long)(millis() - start), out.length());
   return code;
+}
+
+// The AI's turn with the list, on the job's task.
+static int askAi(const String &list, const String &heard, String &out, String &reply) {
+  String input = "The list now:\n" + (list.length() ? list : String("(empty)\n")) + "\nThe person said: " + heard;
+  return askText("notes", instructions(), input, out, reply);
+}
+
+// The brief (briefapp.ino): one or two sentences for the top of the day, in
+// the board's language, from what the board knows about it (briefAiInput()).
+static String briefInstructions() {
+  String lang = LANGS[i18nLang()].english;
+  return "You write the first line of a person's brief for the day, shown on a small e-paper screen. You get what is "
+         "known about their day. Answer with one or two short sentences, 160 characters at most, in " + lang + ", with " +
+         lang + "'s proper letters and diacritics. Plain text only: no emoji, no markdown, no quotation marks around it. "
+         "Say what matters most today: weather that changes plans (rain or snow and when, frost, strong wind, heat), the "
+         "first or the most important event, at most one task. The screen lists the day under your words, so don't "
+         "repeat all of it. Use only what you are given; for an empty day, a few kind words.";
+}
+
+bool notesAskBrief(const String &input, String &say, String &why) {
+  String reply;
+  int code = askText("brief", briefInstructions(), input, say, reply);
+  if (code == 0) return why = T(!notesAiConfigured() ? S_N_GAME_NO_KEY : S_N_NO_WIFI), false;
+  if (code != 200) {
+    Serial.printf("brief: %s\n", logSafe(reply, 160).c_str());
+    return why = failure(code, reply), false;
+  }
+  say.trim();
+  if (!say.length()) return why = T(S_N_GAME_NOTHING), false;
+  why = "";
+  return true;
 }
 
 // Strict JSON from the AI, on the job's task: the HTTP status (0: no AI, no
@@ -616,14 +648,16 @@ static void workerTask(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (jobState != J_RUNNING) continue;
-    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME;
+    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME || job.kind == JOB_BRIEF;
     job.heardOk = typed;
     job.sttCode = 200;
     if (!typed) job.heardOk = hear(job.pcm, job.samples, job.heard, job.error, job.sttCode);
     free(job.pcm);
     job.pcm = nullptr;
     job.code = 0;
-    if (job.kind == JOB_GAME) {
+    if (job.kind == JOB_BRIEF) {
+      if (!cancelled) job.code = notesAskBrief(job.heard, job.out, job.error) ? 200 : -1;
+    } else if (job.kind == JOB_GAME) {
       if (!cancelled) {
         job.code = askJson(job.name, job.instructions, job.schema, job.heard, job.waitMs, job.out, job.reply);
         if (job.code == 0) job.error = T(!notesAiConfigured() ? S_N_GAME_NO_KEY : S_N_GAME_NO_WIFI);
@@ -691,6 +725,25 @@ bool notesStartGame(const char *name, const String &instructions, const String &
   job.schema = schema;
   job.name = name;
   job.waitMs = waitMs;
+  job.error = job.out = job.reply = "";
+  cancelled = false;
+  __sync_synchronize();
+  jobState = J_RUNNING;
+  xTaskNotifyGive(worker);
+  return true;
+}
+
+bool notesStartBrief(const String &input, String &why) {
+  if (!worker || jobState != J_IDLE) {
+    why = T(worker ? S_N_STILL_FINISHING_REQUEST : S_N_NO_MEMORY_RESTART);
+    return false;
+  }
+  job.kind = JOB_BRIEF;
+  job.pcm = nullptr;
+  job.samples = 0;
+  job.queued = "";
+  job.heard = input;
+  job.list = "";
   job.error = job.out = job.reply = "";
   cancelled = false;
   __sync_synchronize();
@@ -859,7 +912,7 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
   heard = job.heard;
   if (!job.heardOk) say = job.error;
   else if (job.kind == JOB_DICTATE) say = "";
-  else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME) {
+  else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME || job.kind == JOB_BRIEF) {
     say = job.error;
     if (raw) *raw = job.out;
   }

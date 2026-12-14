@@ -24,6 +24,7 @@ S(S_APP_QUOTE, "Quote")
 S(S_APP_RECIPES, "Recipes")
 S(S_APP_GAMES, "Games")
 S(S_APP_BOOKS, "Books")
+S(S_APP_BRIEF, "Today")  // the day on one screen: its weather, events and open tasks (briefapp.ino)
 S(S_TURN_AUTO, "Automatic")  // screen rotation choices
 S(S_TURN_LANDSCAPE, "Landscape")
 S(S_TURN_LANDSCAPE_FLIPPED, "Landscape, flipped")
@@ -108,6 +109,30 @@ S(S_SPEND_STOPPED, "Limit reached")  // instead of the two lines above: the key'
 S(S_SPEND_RESETS, "resets %e %b at %H:%M")  // a date format: "resets 1 Jan at 01:00"
 S(S_SPEND_USD, "$%s")  // an amount in US dollars, its number already with the language's decimal mark: "$0.41", or "%s $"
 S(S_SPEND_UTC, "Days and months by UTC, as OpenRouter counts them")  // small, at the foot
+
+// ---- Today (the brief): the day on one screen, by itself at its hour (briefapp.ino)
+S(S_BRIEF_RAIN, "Rain %s")  // Today: the day's wet hours, "Rain 14-18", "Rain 9-11, 15-18" (12pt, ~280 px in landscape)
+S(S_BRIEF_SNOW, "Snow %s")  // the same, when most of those hours are snow
+S(S_BRIEF_DRY, "No rain")  // no rain or snow for the rest of the day
+S(S_BRIEF_NOW, "Now")  // before the temperature now: "Now 4 C"
+S(S_BRIEF_NO_EVENTS, "Nothing in the calendar today")  // 12pt, ~400 px in landscape
+S(S_BRIEF_CAL_WAITING, "The calendar hasn't come yet")
+S(S_BRIEF_MORE_N, "and %ld more|and %ld more")  // plural forms; under a list cut short (events, tasks)
+S(S_BRIEF_WRITING, "The AI is writing a line for today...")  // where its sentence goes, while it writes
+S(S_BRIEF_NO_SENTENCE, "No sentence from the AI: %s")  // %s: why, a sentence of its own
+S(S_BRIEF_TEXT_FAILED, "Text from your address: %s")  // the same, for the text from today.url
+S(S_BRIEF_AUTO, "Comes up by itself")  // Settings > Today: a switch
+S(S_BRIEF_AUTO_ON, "At %02d:00, from any screen")  // under it when on, and on Today's row in Settings
+S(S_BRIEF_AUTO_OFF, "Only from the home screen")  // when off
+S(S_BRIEF_HOUR, "Hour")  // Settings > Today: when it comes up (00:00 ... 23:00)
+S(S_BRIEF_AI, "A sentence from the AI")  // Settings > Today: a switch
+S(S_BRIEF_AI_ON, "Weather, events and tasks go to the AI service")
+S(S_BRIEF_AI_OFF, "Off: nothing goes to the AI")
+S(S_BRIEF_AI_NO_KEY, "Needs the AI key: the setup app")
+S(S_BRIEF_URL, "Text from your address")  // Settings > Today: today.url, set in the setup app
+S(S_BRIEF_URL_ON, "Set: fetched with the rest")
+S(S_BRIEF_URL_OFF, "None: set one in the setup app")
+S(S_BRIEF_HINT, "Asleep, the board wakes for it at that hour and goes back to sleep. Awake, it switches to it after 10 minutes without a touch.")  // Settings > Today, small, wraps
 
 
 // ---- the keyboard, the calendar

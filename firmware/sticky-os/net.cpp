@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <algorithm>
+#include <memory>
 
 #include "config.h"
 #include "glyphs.h"
@@ -16,6 +17,7 @@
 #include "here.h"
 #include "letsencrypt_ca.h"
 #include "ota.h"
+#include "provjson.h"
 #include "settings.h"
 
 // ESP-IDF's bundle of public root CAs, in the core's mbedtls library.
@@ -508,6 +510,12 @@ const char *weatherPlace() { return netDemo ? "Lisbon" : place; }
 const char *weatherHomePlace() { return netDemo ? "Lisbon" : homePlace; }
 bool weatherAway() { return away; }
 uint32_t weatherPlaceGen() { return placeGen; }
+uint32_t weatherWhere() {  // FNV-1a over the coordinates
+  uint32_t h = 2166136261u;
+  for (const char *p : {(const char *)latitude, ",", (const char *)longitude})
+    for (; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+  return h;
+}
 float weatherKmFromHome() { return hereDistanceKm(atof(homeLat), atof(homeLon), atof(latitude), atof(longitude)); }
 void weatherTestAway(bool on) {
   testAway = on, relocateAsk = true;
@@ -875,6 +883,63 @@ bool fetchHourly(long date, HourlyDay &out, String &error, bool home) {
   r.at = time(nullptr);
   out = r;
   Serial.printf("weather: hourly for %s, %d hours\n", day, n);
+  return true;
+}
+
+// ---------------------------------------------------------------- the brief's text
+
+// An address's host, for the screen and the log: never its user or password.
+static String urlHost(const String &url) {
+  int at = url.indexOf("//");
+  int from = at < 0 ? 0 : at + 2;
+  int end = from;
+  while (end < (int)url.length() && url[end] != '/' && url[end] != '?' && url[end] != '#') end++;
+  String h = url.substring(from, end);
+  int cred = h.lastIndexOf('@');
+  return cred < 0 ? h : h.substring(cred + 1);
+}
+
+bool fetchBriefText(String &text, String &error) {
+  text = "";
+  String url = cfg::str("today.url");
+  if (!url.length()) return true;
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  String host = urlHost(url);
+  bool https = url.startsWith("https://");
+  WiFiClientSecure tls;
+  WiFiClient plain;
+  std::unique_ptr<NetTls> use;
+  if (https) {
+    netTrust(tls, true);  // your own CA (mqtt.ca) when it's set, else the public ones; and the 8 s handshake
+    tls.setTimeout(10000);
+    use.reset(new NetTls);
+  }
+  HTTPClient http;
+  http.setReuse(false);
+  http.setTimeout(10000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  http.setUserAgent(String("sticky-os/") + updVersion());
+  if (!http.begin(https ? (WiFiClient &)tls : plain, url)) return error = T(S_N_BRIEF_NOT_ADDRESS), false;
+  int code = http.GET();
+  String body;
+  bool read = code == 200 && netReadBody(http, body, 4096);
+  http.end();
+  if (code != 200 || !read) {
+    Serial.printf("brief: %s answered %d\n", host.c_str(), code);
+    error = netFailText(host.c_str(), code == 200 ? NET_ERR_BAD_BODY : code, "token");
+    return false;
+  }
+  // JSON with a "text" string (n8n answers in JSON unless told otherwise); anything else is the text itself.
+  String trimmed = body;
+  trimmed.trim();
+  pj::Val doc, value;
+  if (trimmed.startsWith("{") && pj::parse(trimmed.c_str(), trimmed.length(), doc)) {
+    if (!pj::member(doc, "text", value)) return error = capFirst(TF(S_N_BRIEF_NO_TEXT, host.c_str())), false;
+    if (value.type != pj::NUL && !pj::str(value, text)) return error = capFirst(TF(S_N_BRIEF_NO_TEXT, host.c_str())), false;
+  } else {
+    text = body;
+  }
+  Serial.printf("brief: %u bytes of text from %s\n", (unsigned)text.length(), host.c_str());
   return true;
 }
 

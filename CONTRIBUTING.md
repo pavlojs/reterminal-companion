@@ -38,7 +38,7 @@ without touching the board:
 
 | Command | Does |
 |---|---|
-| `app <n>` | open app n (0 Clock, 1 Weather, 2 Calendar, 3 Notes, 4 Timer, 5 Photos, 6 AI spend, 7 Settings, 8 About, 9 Quote, 10 Recipes, 11 Games, 12 Books, 13 Bus UK, 14 QR, 15 ClujBus). The numbers stay put (Settings keeps hidden apps as a bit each); `APP_ORDER` sets the home screen's order |
+| `app <n>` | open app n (0 Clock, 1 Weather, 2 Calendar, 3 Notes, 4 Timer, 5 Photos, 6 AI spend, 7 Settings, 8 About, 9 Quote, 10 Recipes, 11 Games, 12 Books, 13 Bus UK, 14 QR, 15 ClujBus, 17 Today). The numbers stay put (Settings keeps hidden apps as a bit each); `APP_ORDER` sets the home screen's order |
 | `home`, `quick`, `ok`, `move <n>` | home screen, quick settings, the OK button, UP / DOWN |
 | `tap <x> <y>`, `dtap <x> <y>`, `swipe <x0> <y0> <dx> <dy>` | touch, in the picture's own coordinates; `dtap` a double tap (Photos, Quote and QR: full screen on or off). In Photos, Quote and QR a single tap acts 0.35 s later, once no second one came |
 | `full` | which apps are full screen: `full: photos on/off, quote on/off, qr on/off, on screen yes/no` |
@@ -58,6 +58,7 @@ without touching the board:
 | `note ai <lines>` | applies `<lines>` to the Notes list as if the AI had answered them, `\|` between lines, e.g. `note ai TASK: Buy eggs\|TASK: Buy bread\|DONE: 1\|SAY: Added eggs and bread.` (numbers count from 1 in the order the items were added, as the AI sees the list, not the order shown). The new items get their *NEW* pill; in demo mode nothing is saved. Prints `note: <the SAY line>` |
 | `web`, `web code` | Settings > Page in a browser, as a tap there opens it; the page's code, to test from a computer |
 | `away on`, `away off` | Weather: as if on a network other than the first saved one (away from home), until a restart |
+| `brief`, `brief now`, `brief due`, `brief ask`, `settings today` | Today: what it holds and when it comes up next; as if its hour had come (awake); as if it hadn't come up today (asleep, the board then wakes for it a minute later); what the AI would be told now and its sentence, printed and not kept (with `demo on`, the made-up day: nothing private goes); Settings, on its Today page |
 | `fetch <n>` | fetch now for app n (1 Weather, 2 Calendar, 6 AI spend, 13 Bus UK), as OK in it does |
 | `bus`, `bus next` | the Bus UK app's stops: `bus: <n> stops, showing <i>; <n> NextBuses requests today`, then each stop's code, source, name, departures and age, its last error, and a line a departure (`bus:   214 20:22 live Highgate Village`); `next` switches to the other stop, as a tap does; `up` and `down` turn the later pages, as a swipe does. `demo on` shows a made-up stop |
 | `qr`, `qr next`, `qr prev`, `qr <n>`, `qr full` | the QR app's cards: `qr: <n> cards, showing <i>, full on/off`, then each card (Guest WiFi prints SSID and auth type only, never the password); `next`, `prev` and `<n>` (1-based) open and switch cards; `full` toggles full screen. `demo on` shows made-up cards |
@@ -180,7 +181,10 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   computer: `firmware/test/here/run.sh`); `web.*` the page in a browser
   (Settings > Page in a browser: the notes and the books on the card) and
   `webtext.*` what it checks and how it writes (plain C++, tested on a
-  computer: `firmware/test/web/run.sh`); `recipes.*` the recipe JSON (the
+  computer: `firmware/test/web/run.sh`); `brief.*` Today's plain parts:
+  when it comes up, the wet hours, what the AI is told, the kept day
+  (tested on a computer: `firmware/test/brief/run.sh`), and `briefapp.ino`
+  its screen, its making and its wake; `recipes.*` the recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths

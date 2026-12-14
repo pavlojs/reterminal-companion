@@ -123,6 +123,9 @@ S(S_N_AI_NO_MODEL, "OpenAI doesn't know the model in the settings.")
 S(S_N_SPEND_NOT_HERE, "%s doesn't report spending: OpenRouter does.")  // %s: the AI service's host, when it isn't OpenRouter
 S(S_N_SPEND_READ_KEY_REJECTED, "%s rejected the read-only key: it's wrong, expired or deleted.")  // openai.read_key
 S(S_N_SPEND_READ_KEY_GRANT, "The read-only key can't read the key list: it needs API keys > Read Only.")  // "API keys > Read Only": OpenRouter's own words, in English
+// Today: why the text from your address (today.url) didn't come
+S(S_N_BRIEF_NOT_ADDRESS, "The text's address in the settings isn't a web address.")  // Today: today.url
+S(S_N_BRIEF_NO_TEXT, "%s answered JSON with no \"text\" in it.")  // %s: the address's host; "text" stays as it is
 S(S_N_VOICE_NO_KEY, "Voice notes need an OpenAI key: add it in the setup app.")
 S(S_N_VOICE_NO_WIFI, "No WiFi: I can't turn speech into text.")
 S(S_N_VOICE_NOT_STT, "%s sent a reply that isn't speech to text.")  // %s: "OpenAI" or the relay

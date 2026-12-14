@@ -73,6 +73,7 @@ bool weatherAway();
 const char *weatherHomePlace();  // home's name, from the settings
 float weatherKmFromHome();       // away: how far the place is from home
 uint32_t weatherPlaceGen();      // one more whenever the place changes
+uint32_t weatherWhere();         // the place by its coordinates: the same after a restart or a wake, unlike the above
 void weatherTestAway(bool on);   // testing (serial "away on|off"): as if on another network than home's, until a restart
 bool weatherRelocateAsked();     // the network task: look the town up again (once)
 // False, with a short plain reason for the screen in `error`, if they failed.
@@ -89,6 +90,12 @@ struct AppMessage {
 bool appBrokerConfigured();  // mqtt.host
 int fetchAppMessages(const char *appId, AppMessage *out, int max, String &error);
 bool fetchHourly(long date, HourlyDay &out, String &error, bool home = false);
+// The brief's text from your address (today.url), on the network task or a
+// silent wake: plain text, or JSON with a "text" string (n8n, a script).
+// https:// is checked against your own CA when mqtt.ca is set, as InfluxDB
+// is; http:// is for your own network. At most 4 KB. True, with "", when no
+// address is set; false, and why in `error`, when it didn't come.
+bool fetchBriefText(String &text, String &error);
 // One bus stop's departures (bus.h): TfL for London's stops, NextBuses
 // through TransportAPI for the rest, which needs bus.tapi_id and
 // bus.tapi_key (busNeedsKey). b.code says which stop.

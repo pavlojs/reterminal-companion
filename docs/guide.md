@@ -118,6 +118,9 @@ then 1, 2, 4 and every 5 minutes.
 | `update.url` | The release feed, for a fork: a `releases/latest` JSON like GitHub's. Empty: GitHub. Must be https (plain `http://` only in a test build, see [development](development.md)) | none |
 | `quotes.online` | Quote of the Day from ZenQuotes (zenquotes.io); off: only the board's own list, and the board never asks ZenQuotes. Also a switch in Settings | on |
 | `games.ai` | Quiz and Adventure ask the AI (`notes.ai_model`, with the OpenAI key) for a quiz on any theme and each scene of a story; off: only their built-in questions and story, and nothing is sent. Also a switch in Settings (*AI in games*) | on |
+| `today.auto`, `today.hour` | Today comes up by itself once a day at `today.hour` (`0` to `23`, local time), from any screen: asleep, the board wakes for it (on battery, not under `refresh.min_battery`); awake, once nobody has touched it for 10 minutes and nothing is going on. Hidden from the home screen, it never does. See [Today](#today). Also Settings → Today | on, `7` |
+| `today.ai` | A sentence from the AI at the top of Today: each time Today is made, the board sends the AI (`notes.ai_model`, with the OpenAI key) the town and today's weather, the times, titles and places of today's events, and the open tasks. Off: Today sends nothing to the AI. Also Settings → Today | off |
+| `today.url` | Secret. An address whose text Today shows: plain text, or JSON with a `text` string, up to 4 KB (see [Today](#today)). `https://` is checked against `mqtt.ca` when that's set, else the public CAs; `http://` only on your own network | none |
 | `refresh.interval` | Silent timer-wake refresh while asleep: `off`, `30m`, `1h`, `2h`, `3h`, `6h` or `daily` (once a day at `refresh.start_hour`). Also in Settings → Background refresh on the board | `off` |
 | `refresh.start_hour`, `refresh.end_hour` | Active window for background refresh (`0` to `23`, local time). Quiet hours outside `[start_hour, end_hour)` are skipped; equal values mean 24/7 with no quiet hours, and `start_hour > end_hour` wraps overnight. In `daily` mode, `start_hour` is the wake hour | `7`, `22` |
 | `refresh.target` | What a silent wake fetches: `weather` (Home and Weather screens, fast ~5 s wake) or `weather_calendar` (also updates iCal events on Home and Calendar) | `weather` |
@@ -246,7 +249,7 @@ simplified Android phone's:
   three in portrait). Some icons are live: the clock's hands show the time,
   the calendar shows today's date, the weather icon shows the sky now, and the
   AI spend gauge points at how much of the key's limit is spent. A black badge shows open tasks on
-  Notes and minutes left on Timer. Quote is a speech bubble, Recipes a
+  Notes and minutes left on Timer. Today is the sun coming up, Quote a speech bubble, Recipes a
   chef's hat, Games a folder showing four of its games small. Tapped, Games
   opens its own grid of games (see Games below).
 - **More apps than fit** (landscape shows two rows): swipe up for the next
@@ -304,6 +307,7 @@ timer adds an hourglass and its minutes left when there is room.
 | App | What it shows | Where the data comes from |
 |---|---|---|
 | Clock | Large time and the date, then a small dashboard: the weather now, the local sensor's temperature and humidity, and how many tasks are open (each only when there is something to show) | Internet time; the forecast (Open-Meteo); the board's SHT40; Notes |
+| Today | The day on one screen: the date; the AI's sentence (with `today.ai`); the day's weather (high and low, the sky, the hours of rain or snow from now on, and now); today's events that haven't ended; the open tasks; the text from `today.url`. Landscape puts the weather and the text on the left, the events and the tasks on the right; portrait is one column. It comes up by itself at its hour, and OK makes it again (see [Today](#today)) | Open-Meteo (the day and its hours), the calendar links, Notes; the AI (`notes.ai_model`) with `today.ai`; `today.url`. The sentence and the text are kept in the board's flash (`/brief.txt`) for the day |
 | Weather | Now, and five days. Tap a day (or now, for today) for its hours, under the day's *High* and *Low* (beside the day in landscape, on a line of their own in portrait): in landscape a chart, the temperature as a line with its value every three hours, the chance of rain as bars under it (filled when rain is expected), the sky, the hour and the wind beneath; in portrait a row for each hour (sky, temperature, chance and amount of rain, wind), a page at a time. Swipe sideways (or the arrows) for the next or previous day; Back, OK, or a swipe down returns. Away from home (`weather.away`), the town's name has its distance from home under it (*15 km from home, by the internet address*) and two dots beside it: a sideways swipe on the forecast shows home and back, OK on home fetches it again, and Weather opens on the town. The board's own reading (*Local sensor:*) is under the humidity in portrait and in the right-hand column in landscape | api.open-meteo.com for the town found from the internet address, or the one in the settings (the coordinates are sent with each request). A day's hours are fetched when you open them and kept until the board restarts (fetched again after 3 hours) |
 | Calendar | Read only, made to be read from across the room. A black card on top: the event on now (until when, time left, what's next today), or what's next ("Free until 14:00", "in 25 min"; "Nothing else today" and tomorrow's first event in the evening). Under it the week, Monday first, today in a black circle and a dot under days with events still to come. Then the agenda: a heading for each day with that day's forecast high / low (five days), a row for each event (start time and title; a bar marks one that's on now), and "Nothing else today" at the end of today. Events are added on the phone | Your calendars' secret iCal links (`calendar.ics`, up to three: Google, iCloud, Outlook...; see [Calendar links](#calendar-links)), and measurement `calendar` in your InfluxDB bucket if you set one up (see `influx.h` for what writes it); the forecast from Weather |
 | Notes | Tasks with tick boxes, notes, and the AI's last line | Kept in the board's flash; changed by voice or by typing on the on-screen keyboard |
@@ -597,6 +601,32 @@ the books ready to read, their covers and your places and bookmarks. You can
 delete it; the books are got ready again when opened (your places and
 bookmarks go with it). When the card fills, the board makes room by
 removing the ready copies of finished books first.
+
+## Today
+
+*Today* puts the day on one screen, and comes up by itself once a day at
+`today.hour` (7:00 unless changed), from whatever the board shows:
+
+- **Asleep**, the board wakes at that hour, fetches the weather, today's
+  hours, the calendar and the text from your address, draws Today and goes
+  back to sleep. The e-paper keeps it until you pick the board up. On
+  battery it doesn't wake under Background refresh's minimum.
+- **Awake** (on USB power the board never sleeps), it switches to Today
+  once nobody has touched it for 10 minutes and nothing is going on: the
+  timer, a recording, the page in a browser, typing.
+- Turned on or restarted after that hour, it waits for the next day.
+
+Today is *made* at its hour, the first time it's opened in a day, and on
+OK: that is when the board asks the AI for its sentence (`today.ai`) and
+fetches the text from your address (`today.url`). Both stay until the next
+day's; the weather, the events and the tasks on it are always the latest.
+Away from home (`weather.away`), its weather is the town's.
+
+**The text from your address** is for anything you make yourself, such as
+an n8n flow or a script on a server of yours. The board asks with a plain
+GET and shows what comes back, up to 4 KB: plain text, or JSON whose
+`text` member is the text (`{"text": "..."}`), so n8n's *Respond to
+Webhook* works as it is. When it doesn't come, a line says why.
 
 ## The page in a browser
 

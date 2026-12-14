@@ -68,6 +68,7 @@ enum NotesJob : uint8_t {
   JOB_RECIPE_VOICE,  // Recipes: speech to text, then the AI writes a recipe (recipes.h)
   JOB_RECIPE_TYPED,  // Recipes: typed words to the AI
   JOB_GAME,          // a game (games.h): its words to the AI, with its own instructions and JSON schema
+  JOB_BRIEF,         // the brief (briefapp.ino): what the board knows about the day, to the AI for its sentence
 };
 static inline bool notesJobIsRecipe(NotesJob k) { return k == JOB_RECIPE_VOICE || k == JOB_RECIPE_TYPED; }
 void notesWorkerBegin();  // in setup(), once: the task that does the network part
@@ -87,6 +88,13 @@ int notesQueued();      // recordings waiting on the card, as last counted (0 wi
 // at most. It comes back as a recipe does: `say` is why it failed ("" when
 // it worked), `raw` the AI's text, for the game's own parser on the loop.
 bool notesStartGame(const char *name, const String &instructions, const String &schema, const String &input, uint32_t waitMs, String &why);
+// The brief's sentence: `input` (briefAiInput()) to the AI, which answers in
+// the board's language. notesStartBrief() runs it as a job, collected as a
+// game's is (notesFinish(): `say` is why it failed, `raw` the sentence);
+// notesAskBrief() asks at once on the caller's task (a silent wake, which
+// has no job task): true with the sentence, or false and why.
+bool notesStartBrief(const String &input, String &why);
+bool notesAskBrief(const String &input, String &say, String &why);
 NotesJob notesKind();  // the kind of the job on now (or the last one)
 bool notesPending();  // a job is on and not cancelled: the screen says "Thinking..."
 bool notesBusy();     // the network part is still running (perhaps a cancelled one)
