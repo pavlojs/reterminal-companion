@@ -363,7 +363,7 @@ enum CalMode { CM_VIEW, CM_DETAIL };
 struct CalHit { int16_t x, y, w, h; CalEvent e; };
 
 static Weather weather;
-static Spend spend;  // AI spend: what the key has spent
+static Spend spend;  // AI spend: the key's, and the account's with openai.read_key
 static bool photosReady;  // the card is mounted and has JPEGs
 // Photos: the board's own (photostore.h) first, then the card's.
 static int photoTotal() { return photoStoreCount() + (photosReady ? photosCount() : 0); }
@@ -1613,11 +1613,17 @@ static int spendPercent() {
   return spend.limit > 0 ? constrain((int)(spend.spent * 100 / spend.limit + 0.5), 0, 100) : 100;
 }
 
-// The board's key's amounts, from x to right. Where the last row is.
+// The amounts, from x to right: the board's key's, or the whole account's
+// with its balance when the read key may read it. Where the last row is.
 static int spendAmounts(int x, int right, int y) {
-  text(x, y, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(S_SPEND_THIS_KEY), right - x).c_str());
-  const struct { StrId label; double usd; } rows[] = {{S_TODAY, spend.day}, {S_SPEND_MONTH, spend.month}};
+  String head = spend.account ? TP(S_SPEND_ACCOUNT_N, spend.keys) : String(T(S_SPEND_THIS_KEY));
+  text(x, y, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, head, right - x).c_str());
+  const struct { StrId label; double usd; bool shown; } rows[] = {
+      {S_TODAY, spend.account ? spend.accountDay : spend.day, true},
+      {S_SPEND_MONTH, spend.account ? spend.accountMonth : spend.month, true},
+      {S_SPEND_BALANCE, spend.balance, spend.account && spend.balanceKnown}};
   for (auto &row : rows) {
+    if (!row.shown) continue;
     y += 46;
     text(x, y, &FreeSans12pt7b, T(row.label));
     textRight(right, y, &FreeSansBold18pt7b, spendMoney(row.usd).c_str());
@@ -1626,8 +1632,12 @@ static int spendAmounts(int x, int right, int y) {
 }
 
 // The key's limit, from x to right: how much of it is spent, as a bar, and
-// when it starts again.
+// when it starts again. Under the account's numbers it says whose it is.
 static void spendLimit(int x, int right, int y) {
+  if (spend.account) {
+    text(x, y, &FreeSansBold12pt7b, T(S_SPEND_THIS_KEY));
+    y += 46;
+  }
   if (!spend.budget) return text(x, y, &FreeSans12pt7b, T(S_SPEND_NO_LIMIT));
   StrId label = !strcmp(spend.every, "daily")     ? S_SPEND_LIMIT_DAY
                 : !strcmp(spend.every, "weekly")  ? S_SPEND_LIMIT_WEEK
@@ -1673,7 +1683,8 @@ static void spendWhy(int y, const String &why, const GFXfont *font, bool up) {
 }
 
 // What OpenRouter says the key has spent: today and this month, and its
-// limit. Side by side in landscape, one under the other in portrait.
+// limit. With openai.read_key the amounts are the whole account's, with its
+// balance. Side by side in landscape, one under the other in portrait.
 static void drawSpend() {
   if (!notesSpendConfigured()) return drawSetupHint(T(S_APP_SPEND), T(S_SPEND_SETUP));
   text(40, BODY_Y + 58, &FreeSansBold24pt7b, "OpenRouter");
@@ -6186,7 +6197,7 @@ static void netTask(void *) {
           xSemaphoreGive(dataLock);
         } else if (which == APP_SPEND) {
           Spend fresh;
-          ok = notesFetchSpend(fresh, error);
+          ok = notesFetchSpend(fresh, error);  // true with an error: the account's numbers didn't come
           xSemaphoreTake(dataLock, portMAX_DELAY);
           if (ok) spend = fresh;
           spendError = error;

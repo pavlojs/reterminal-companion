@@ -23,6 +23,9 @@ refuses anything else (`<key>: not a valid value`). An older board has no
 `device.language` (the setup app then shows no Language step), `refresh.*` or
 `qr.*` keys.
 
+A key may carry `help`: a longer note the setup app shows under its field.
+`openai.read_key` has one, on which OpenRouter key to use and what it risks.
+
 `keys` never returns a secret's value (such as `qr.wifi_pass`). Two secret keys say a little about
 theirs: `wifi.networks` lists its `ssids`, and `calendar.ics` (the calendar
 links) its `labels`, one per link (`""` for none) with `max_items` (3); the

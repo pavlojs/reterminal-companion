@@ -121,6 +121,8 @@ S(S_N_AI_KEY_REJECTED, "AI key rejected: it's expired or wrong. Change it in the
 S(S_N_AI_NO_MODEL, "OpenAI doesn't know the model in the settings.")
 // AI spend: a status line under its numbers
 S(S_N_SPEND_NOT_HERE, "%s doesn't report spending: OpenRouter does.")  // %s: the AI service's host, when it isn't OpenRouter
+S(S_N_SPEND_READ_KEY_REJECTED, "%s rejected the read-only key: it's wrong, expired or deleted.")  // openai.read_key
+S(S_N_SPEND_READ_KEY_GRANT, "The read-only key can't read the key list: it needs API keys > Read Only.")  // "API keys > Read Only": OpenRouter's own words, in English
 S(S_N_VOICE_NO_KEY, "Voice notes need an OpenAI key: add it in the setup app.")
 S(S_N_VOICE_NO_WIFI, "No WiFi: I can't turn speech into text.")
 S(S_N_VOICE_NOT_STT, "%s sent a reply that isn't speech to text.")  // %s: "OpenAI" or the relay

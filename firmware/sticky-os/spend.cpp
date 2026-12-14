@@ -98,6 +98,35 @@ bool spendReadKey(const char *json, Spend &s) {
   return true;
 }
 
+int spendAddKeys(const char *json, Spend &s) {
+  long i = member(json, 0, "data");
+  if (i < 0 || json[i] != '[') return -1;
+  int n = 0;
+  i = skipSpace(json, i + 1);
+  while (json[i] == '{') {
+    double day = 0, month = 0;
+    number(json, member(json, i, "usage_daily"), day);
+    number(json, member(json, i, "usage_monthly"), month);
+    s.accountDay += day, s.accountMonth += month, n++;
+    i = skipValue(json, i);
+    if (i < 0) return -1;
+    i = skipSpace(json, i);
+    if (json[i] == ',') i = skipSpace(json, i + 1);
+  }
+  if (json[i] != ']') return -1;
+  s.keys += n;
+  return n;
+}
+
+bool spendReadCredits(const char *json, Spend &s) {
+  long data = member(json, 0, "data");
+  double bought, used;
+  if (!number(json, member(json, data, "total_credits"), bought) || !number(json, member(json, data, "total_usage"), used))
+    return false;
+  s.balanceKnown = true, s.balance = bought - used;
+  return true;
+}
+
 // ---- amounts and times
 
 void spendAmount(double usd, char *out, size_t size) {

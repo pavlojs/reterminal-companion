@@ -24,6 +24,7 @@ static const CfgKey KEYS[] = {
   {"weather.lon",         "wx_lon",      CFG_FLOAT,  false, CHK_TEXT,   -180, 180,   "",                       "Longitude"},
   {"openai.api_key",      "oai_key",     CFG_STR,    true,  CHK_TOKEN,  20,   256,   "",                       "OpenAI API key"},
   {"openai.base_url",     "oai_base",    CFG_STR,    false, CHK_URL,    0,    200,   "",                       "AI service with OpenAI's paths (https), e.g. https://openrouter.ai/api; empty: OpenAI"},
+  {"openai.read_key",     "oai_read",    CFG_STR,    true,  CHK_TOKEN,  20,   256,   "",                       "OpenRouter read-only key"},
   {"openai.relay_host",   "oai_relay",   CFG_STR,    false, CHK_HOST,   0,    253,   "",                       "Relay host on your network; empty: straight to OpenAI"},
   {"openai.relay_port",   "oai_rport",   CFG_INT,    false, CHK_TEXT,   1,    65535, "8460",                   "Relay port"},
   {"voice.stt_local",     "stt_local",   CFG_BOOL,   false, CHK_TEXT,   0,    0,     "false",                  "Speech to text through the relay's own engine"},
@@ -216,6 +217,18 @@ static size_t countSet(const Slot &s) {
 void cfgTestReboot() { started = false, didRevert = false, bootCounted = false; }  // hosttest/: a restart, NVS kept
 #endif
 
+// A few keys need more than their label: a note the setup app shows under
+// the field (the keys answer's "help"), in English as the setup app is.
+static const struct {
+  const char *key, *help;
+} HELP[] = {
+  {"openai.read_key", "Optional. Without it, AI spend shows only the key above. Use a management key with Access level "
+                      "Custom and only Read Only grants: API keys, and Billing for the balance. Never a key that can write: "
+                      "whoever takes the board can read its keys out over USB, and a key that can write lets them create keys "
+                      "and spend all your credit. A read-only key gives away only your spending numbers and key names. Reading "
+                      "them costs nothing. If the board is lost, delete this key in OpenRouter."},
+};
+
 namespace cfg {
 
 bool begin() {
@@ -281,6 +294,11 @@ void trialBootFailed() {
 }
 size_t keyCount() { return N; }
 const CfgKey &keyAt(size_t i) { return KEYS[i]; }
+const char *help(const CfgKey &k) {
+  for (auto &h : HELP)
+    if (!strcmp(h.key, k.name)) return h.help;
+  return nullptr;
+}
 const CfgKey *find(const char *name) {
   int i = indexOf(name);
   return i < 0 ? nullptr : &KEYS[i];

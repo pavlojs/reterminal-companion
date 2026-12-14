@@ -299,11 +299,14 @@ static String failure(int code, const String &reply) {
 
 // What the AI key has spent, from the service itself (openai.base_url:
 // OpenRouter's GET /v1/key), never through the relay: it passes speech and
-// notes on, not an account's numbers. The serial "airelay" sends it to its
-// test server as well.
+// notes on, not an account's numbers. With openai.read_key, a read-only
+// management key, the whole account too (/v1/keys, /v1/credits). The
+// serial "airelay" sends these to its test server as well.
 bool notesSpendConfigured() {
   return testHost.length() || (cfg::isSet("openai.api_key") && cfg::str("openai.base_url").length());
 }
+
+static const int SPEND_KEYS_PAGE = 100;  // keys in a page of /v1/keys (OpenRouter's examples page by 100)
 
 static int serviceGet(const String &path, const String &key, String &reply, size_t max) {
   reply = "";
@@ -329,10 +332,12 @@ static int serviceGet(const String &path, const String &key, String &reply, size
   return code;
 }
 
-static String spendFailure(int code) {
+static String spendFailure(int code, bool readKey) {
   String who = aiName();
   if (code == 200) return capFirst(TF(S_N_FAIL_UNREADABLE, who.c_str()));
   if (code == 404) return capFirst(TF(S_N_SPEND_NOT_HERE, who.c_str()));  // a service other than OpenRouter
+  if (readKey && code == 401) return capFirst(TF(S_N_SPEND_READ_KEY_REJECTED, who.c_str()));
+  if (readKey && code == 403) return T(S_N_SPEND_READ_KEY_GRANT);
   if (code == 401) return T(S_N_AI_KEY_REJECTED);
   return netFailText(who.c_str(), code);
 }
@@ -345,13 +350,31 @@ bool notesFetchSpend(Spend &out, String &error) {
   int code = serviceGet("/v1/key", cfg::str("openai.api_key"), reply, 16384);
   if (code != 200 || !spendReadKey(reply.c_str(), s)) {
     Serial.printf("spend: the key: %d %s\n", code, logSafe(reply, 160).c_str());
-    return error = spendFailure(code), false;
+    return error = spendFailure(code, false), false;
+  }
+  String readKey = cfg::str("openai.read_key");
+  if (readKey.length()) {
+    s.account = true;
+    for (int offset = 0, n = SPEND_KEYS_PAGE; n == SPEND_KEYS_PAGE && offset < 10 * SPEND_KEYS_PAGE; offset += n) {
+      code = serviceGet("/v1/keys?include_disabled=true&include_expired=true&offset=" + String(offset), readKey, reply, 131072);
+      n = code == 200 ? spendAddKeys(reply.c_str(), s) : -1;
+      if (n < 0) {  // the key's own numbers still show, with why the account's don't
+        Serial.printf("spend: the account's keys: %d %s\n", code, logSafe(reply, 160).c_str());
+        error = spendFailure(code, true);
+        s.account = false, s.accountDay = s.accountMonth = 0, s.keys = 0;
+        break;
+      }
+    }
+    // The balance needs Billing > Read Only, which the read key may well not have.
+    if (s.account && ((code = serviceGet("/v1/credits", readKey, reply, 4096)) != 200 || !spendReadCredits(reply.c_str(), s)))
+      Serial.printf("spend: no balance (%d)\n", code);
   }
   s.ok = true;
   s.at = time(nullptr);
   out = s;
-  Serial.printf("spend: key %.6f today, %.6f this month; limit %s %.2f, %.6f spent\n", s.day, s.month, s.budget ? s.every : "none",
-                s.limit, s.spent);
+  Serial.printf("spend: key %.6f today, %.6f this month; limit %s %.2f, %.6f spent; account %s %.6f today, %.6f this month, %d keys, balance %s %.4f\n",
+                s.day, s.month, s.budget ? s.every : "none", s.limit, s.spent, s.account ? "yes" : "no", s.accountDay, s.accountMonth, s.keys,
+                s.balanceKnown ? "yes" : "no", s.balance);
   return true;
 }
 

@@ -93,7 +93,9 @@ S(S_SPEND_SETUP, "AI spend shows what your OpenRouter key has spent. It needs th
 S(S_SPEND_NONE, "No spending numbers yet")  // bold 18pt, centred
 S(S_SPEND_NONE_NO_WIFI, "No WiFi: no numbers")
 S(S_SPEND_THIS_KEY, "This board's key")  // a heading, bold 12pt (~340 px in landscape)
+S(S_SPEND_ACCOUNT_N, "Whole account, %ld key|Whole account, %ld keys")  // plural forms; a heading: every key's spend added up
 S(S_SPEND_MONTH, "This month")  // beside an amount, under "Today" (S_TODAY)
+S(S_SPEND_BALANCE, "Balance")  // the credits bought, less what was used
 S(S_SPEND_LIMIT_DAY, "Daily limit")  // over the limit's bar, 12pt
 S(S_SPEND_LIMIT_WEEK, "Weekly limit")
 S(S_SPEND_LIMIT_MONTH, "Monthly limit")

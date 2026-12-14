@@ -75,6 +75,7 @@ static String keysJson() {
     s += String("{\"key\":") + pj::esc(k.name) + ",\"type\":\"" + typeName(k.type) + "\",\"secret\":" +
          (k.secret ? "true" : "false") + ",\"set\":" + (cfg::stagedIsSet(k) ? "true" : "false") +
          ",\"label\":" + pj::esc(k.label);
+    if (const char *help = cfg::help(k)) s += String(",\"help\":") + pj::esc(help);
     if (k.type == CFG_INT || k.type == CFG_FLOAT) s += String(",\"min\":") + k.min + ",\"max\":" + k.max;
     if (k.type == CFG_STR) s += String(",\"max_len\":") + k.max;
     if (k.type == CFG_WIFI) {

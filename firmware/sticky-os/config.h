@@ -96,6 +96,7 @@ void trialBootFailed();            // this boot failed with one of them in range
 // The key table.
 size_t keyCount();
 const CfgKey &keyAt(size_t i);
+const char *help(const CfgKey &k);  // the setup app's note under the field; nullptr for most keys
 const CfgKey *find(const char *name);
 
 // The live config. str()/num()/flag()/real() fall back to the key's default

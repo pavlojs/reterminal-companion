@@ -43,8 +43,9 @@ const char *micError();
 bool notesAiConfigured();
 
 // AI spend, on the network task: what the key has spent (OpenRouter's GET
-// /v1/key). Needs the key and openai.base_url. False, and why in `error`,
-// when the numbers didn't come.
+// /v1/key) and, with openai.read_key, the whole account. Needs the key and
+// openai.base_url. False, and why in `error`, when the key's numbers didn't
+// come; true with an `error` when only the account's didn't.
 bool notesSpendConfigured();
 bool notesFetchSpend(Spend &s, String &error);
 
