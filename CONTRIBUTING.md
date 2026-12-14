@@ -169,7 +169,8 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
 - `net.*` WiFi, weather (and a day's hours), a bus stop's departures and MQTT; `bus.*` the Bus UK app's stop codes and its TfL and NextBuses parsers (plain C++, tested on a computer: `firmware/test/bus/run.sh`) and `busapp.ino` its screen; `qr.*` the MIT QR encoder (Versions 1–10), WiFi QR payload builder and card parser (plain C++, tested on a computer: `firmware/test/qr/run.sh`) and `qrapp.ino` its screen; `notes.*` notes and
   voice, the network part of a recipe, and AI spend's requests; `spend.*`
   reading OpenRouter's spend replies (plain C++, tested on a computer:
-  `firmware/test/spend/run.sh`); `recipes.*` the recipe JSON (the
+  `firmware/test/spend/run.sh`); `jsonscan.*` the small JSON reader such
+  plain C++ code reads replies with; `recipes.*` the recipe JSON (the
   schema the AI answers in, the defensive parser, the saved ones);
   `quotes.*` ZenQuotes, the built-in quotes and today's cache; `games.h` /
   `games.cpp` what the games know and keep (2048's rules, the maths
