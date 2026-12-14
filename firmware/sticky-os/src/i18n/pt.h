@@ -77,7 +77,7 @@
 {S_PRESS_OK_RETRY, "Prima OK para tentar de novo"},
 {S_WEATHER_TAP_DAY, "Toque num dia para ver as horas"},
 {S_WEATHER_LINE, "Humidade %d%%     Vento %.0f km/h"},
-{S_WEATHER_INDOORS, "Dentro %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Sensor local: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "A previsão está desatualizada."},
 {S_TODAY, "Hoje"},

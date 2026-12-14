@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "OK drücken für neuen Versuch"},
 {S_WEATHER_TAP_DAY, "Tag antippen für Stunden"},
 {S_WEATHER_LINE, "Luftfeuchte %d%%     Wind %.0f km/h"},
-{S_WEATHER_INDOORS, "Innen %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Lokaler Sensor: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Die Vorhersage ist veraltet."},
 {S_TODAY, "Heute"},

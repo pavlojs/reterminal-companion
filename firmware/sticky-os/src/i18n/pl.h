@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "Naciśnij OK, by ponowić"},
 {S_WEATHER_TAP_DAY, "Dotknij dnia: godziny"},
 {S_WEATHER_LINE, "Wilgotność %d%%     Wiatr %.0f km/h"},
-{S_WEATHER_INDOORS, "W domu %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Czujnik lokalny: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Prognoza jest nieaktualna."},
 {S_TODAY, "Dziś"},

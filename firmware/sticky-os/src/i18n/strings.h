@@ -85,7 +85,7 @@ S(S_WEATHER_NONE_NO_WIFI, "No WiFi: no forecast")
 S(S_PRESS_OK_RETRY, "Press OK to try again")
 S(S_WEATHER_TAP_DAY, "Tap a day for its hours")  // small, top right of the weather
 S(S_WEATHER_LINE, "Humidity %d%%     Wind %.0f km/h")  // one line, 12pt
-S(S_WEATHER_INDOORS, "Indoors %s %s, %.0f%%")  // "Indoors 21.5 C, 45%": the number already formatted, then the unit
+S(S_WEATHER_INDOORS, "Local sensor: %s %s, %.0f%%")  // "Local sensor: 21.5 C, 45%": the number already formatted, then the unit; its first words as S_CLOCK_SENSOR
 S(S_WEATHER_PLACE_UPDATED, "%s, %s")  // portrait: "Lisbon, updated 14:32"
 S(S_WEATHER_OUT_OF_DATE, "The forecast is out of date.")
 S(S_TODAY, "Today")  // weather: the first day's column (~120 px in landscape, bold 12pt)

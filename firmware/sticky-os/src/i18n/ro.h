@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "Apăsați OK pentru a reîncerca"},
 {S_WEATHER_TAP_DAY, "Atingeți o zi pentru ore"},
 {S_WEATHER_LINE, "Umiditate %d%%     Vânt %.0f km/h"},
-{S_WEATHER_INDOORS, "În casă %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Senzor local: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Prognoza nu mai e actuală."},
 {S_TODAY, "Azi"},

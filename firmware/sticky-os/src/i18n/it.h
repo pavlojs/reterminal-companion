@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "Premi OK per riprovare"},
 {S_WEATHER_TAP_DAY, "Tocca un giorno per le ore"},
 {S_WEATHER_LINE, "Umidità %d%%     Vento %.0f km/h"},
-{S_WEATHER_INDOORS, "In casa %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Sensore locale: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "La previsione non è aggiornata."},
 {S_TODAY, "Oggi"},

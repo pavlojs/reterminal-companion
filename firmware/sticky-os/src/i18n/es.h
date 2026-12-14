@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "Pulsa OK para reintentar"},
 {S_WEATHER_TAP_DAY, "Toca un día para ver sus horas"},
 {S_WEATHER_LINE, "Humedad %d%%     Viento %.0f km/h"},
-{S_WEATHER_INDOORS, "Dentro %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Sensor local: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "La previsión está desactualizada."},
 {S_TODAY, "Hoy"},

@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "Tekrar denemek için OK'a basın"},
 {S_WEATHER_TAP_DAY, "Saatler için güne dokunun"},
 {S_WEATHER_LINE, "Nem %%%d     Rüzgâr %.0f km/h"},
-{S_WEATHER_INDOORS, "İçeride %s %s, %%%.0f"},
+{S_WEATHER_INDOORS, "Yerel sensör: %s %s, %%%.0f"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Tahmin güncel değil."},
 {S_TODAY, "Bugün"},

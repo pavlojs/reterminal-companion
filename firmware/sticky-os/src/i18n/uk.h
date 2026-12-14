@@ -76,7 +76,7 @@
 {S_PRESS_OK_RETRY, "OK: спробувати ще"},
 {S_WEATHER_TAP_DAY, "Погодинно: торкніться дня"},
 {S_WEATHER_LINE, "Вологість %d%%     Вітер %.0f км/год"},
-{S_WEATHER_INDOORS, "Вдома %s %s, %.0f%%"},
+{S_WEATHER_INDOORS, "Локальний датчик: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Прогноз застарів."},
 {S_TODAY, "Сьогодні"},
