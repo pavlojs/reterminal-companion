@@ -905,6 +905,9 @@ bool fetchBriefText(String &text, String &error) {
   if (!url.length()) return true;
   if (!netUp()) return error = T(S_N_NO_WIFI), false;
   String host = urlHost(url);
+  // A user and password in the address (https://user:password@host/...) go as a login (HTTPClient's Basic auth).
+  int from = url.indexOf("//") + 2, slash = url.indexOf('/', from), at = url.indexOf('@', from);
+  bool login = at >= 0 && (slash < 0 || at < slash);
   bool https = url.startsWith("https://");
   WiFiClientSecure tls;
   WiFiClient plain;
@@ -926,7 +929,7 @@ bool fetchBriefText(String &text, String &error) {
   http.end();
   if (code != 200 || !read) {
     Serial.printf("brief: %s answered %d\n", host.c_str(), code);
-    error = netFailText(host.c_str(), code == 200 ? NET_ERR_BAD_BODY : code, "token");
+    error = netFailText(host.c_str(), code == 200 ? NET_ERR_BAD_BODY : code, login ? "login" : "token");
     return false;
   }
   // JSON with a "text" string (n8n answers in JSON unless told otherwise); anything else is the text itself.
