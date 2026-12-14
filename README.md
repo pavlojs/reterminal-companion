@@ -8,6 +8,7 @@ A companion firmware for the [Seeed reTerminal Sticky](https://www.seeedstudio.c
 
 - **Voice notes through OpenRouter, waiting on the card.** Speech to text runs on [OpenRouter](https://openrouter.ai/) with your own key (`openai.base_url`), in the board's language. With a microSD card in, a recording is kept on the card first and goes out by itself once there's WiFi, a key and credit again. A separate key with a monthly limit is recommended.
 - **The clock as a small dashboard.** Under the time and date: the weather now, the local sensor's temperature and humidity, and how many tasks are open.
+- **AI spend from OpenRouter.** It takes the place of Sticky OS's Claude usage gauge: what the key has spent today and this month, how much of its limit is left and when it starts again. An optional read-only management key (`openai.read_key`) adds the whole account and its balance; the setup app says under the field which key to make and what it risks.
 
 Everything Sticky OS already does is described in its [guide](docs/guide.md).
 
