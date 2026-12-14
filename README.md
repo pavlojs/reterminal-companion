@@ -11,6 +11,7 @@ A companion firmware for the [Seeed reTerminal Sticky](https://www.seeedstudio.c
 - **AI spend from OpenRouter.** It takes the place of Sticky OS's Claude usage gauge: what the key has spent today and this month, how much of its limit is left and when it starts again. An optional read-only management key (`openai.read_key`) adds the whole account and its balance; the setup app says under the field which key to make and what it risks.
 - **Weather at home and away.** With your place set, the board shows it on its home WiFi and, on any other network such as a phone's hotspot, the town found from its internet address, with how far that is from home; a swipe in Weather shows home.
 - **A page in a browser.** *Settings → Page in a browser* serves, while that screen is open and behind a 6-digit code shown on it, the notes (tick, edit, add, download as Markdown) and the books on the card (send from a computer, filed under each book's author and title; delete).
+- **Today, by itself every morning.** At its hour (7:00 unless changed), from any screen and even from sleep, the board puts the day on one screen: the weather with the hours of rain, today's events and the open tasks. Optionally, a sentence from the AI about the day (`today.ai`, off unless turned on) and a text from your own address (`today.url`), such as an n8n flow's.
 
 Everything Sticky OS already does is described in its [guide](docs/guide.md).
 
