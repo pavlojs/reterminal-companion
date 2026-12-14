@@ -1,2 +1,3 @@
 dist/
 publish.local
+.smooth-cache/

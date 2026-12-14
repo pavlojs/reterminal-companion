@@ -8,15 +8,18 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request stops the run of the one before it.
+# A new push stops the run of the one before it, on main too: only the newest commit's
+# build counts (a release checks the Build run of the commit it releases), and merges
+# close together otherwise queue a full run each.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   # The firmware itself and the installable apps: what needs the ESP32 toolchain.
   firmware:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02 # v2.0.0
@@ -24,6 +27,9 @@ jobs:
       - name: The ESP32 core and libraries, kept between runs
         id: arduino
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        # A stalled download once held a run 15 minutes: give up after 3 and install instead.
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
         with:
           path: |
             ~/.arduino15
@@ -35,6 +41,17 @@ jobs:
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core install esp32:esp32@3.3.11 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install "Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.12.6" "PubSubClient@2.8"
+      # The ESP32 core compiled once (arduino-cli keeps it in ~/.cache/arduino, keyed by the
+      # board's options), so a build compiles only the sketch. Saved under each commit,
+      # restored from the newest.
+      - name: The compiled core, kept between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
+        with:
+          path: ~/.cache/arduino
+          key: arduino-build-${{ runner.os }}-esp32-3.3.11-${{ github.sha }}
+          restore-keys: arduino-build-${{ runner.os }}-esp32-3.3.11-
       - name: Apps build (unsigned; the release job signs)
         run: |
           python3 -m pip install --quiet pillow
@@ -47,6 +64,7 @@ jobs:
   # The suites that run on a computer: they need no toolchain, so they run beside the build, not before it.
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Calendar parser tests
@@ -61,6 +79,8 @@ jobs:
         run: firmware/test/qr/run.sh
       - name: ClujBus (Romania's time, the 20 minute window, the timetables)
         run: apps/clujbus/test/run.sh
+      - name: Calculator (its sums; the app with a stand-in firmware)
+        run: apps/calc/test/run.sh
       - name: System Monitor (the app with a stand-in firmware; the computer's history file and message)
         run: |
           apps/sysmon/test/run.sh
@@ -69,15 +89,30 @@ jobs:
         run: firmware/sticky-os/test/run.sh
       - name: Translations
         run: firmware/test/i18n/run.sh
-      - name: Books (readers, pager, library, fonts)
-        run: firmware/test/ebook/run.sh
-      - name: "Games (CrossPlay's rules: Solitaire, Mines, Four in a Row, Chess)"
-        run: firmware/test/games/run.sh
-      - name: Tutor (exercises and lessons, in every language)
-        run: firmware/test/tutor7/run.sh
+
+  # The long suites, each in its own job beside the rest (about a minute each).
+  tests-long:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Books (readers, pager, library, fonts)
+            run: firmware/test/ebook/run.sh
+          - name: "Games (CrossPlay's rules: Solitaire, Mines, Four in a Row, Chess)"
+            run: firmware/test/games/run.sh
+          - name: Tutor (exercises and lessons, in every language)
+            run: firmware/test/tutor7/run.sh
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
 
   site:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -86,6 +121,15 @@ jobs:
       - name: Setup app tests
         working-directory: site
         run: node test/run.mjs
+      # The smooth screenshots, drawn once each (build.py's SMOOTH_CACHE, named by fingerprint).
+      - name: The drawn screenshots, kept between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
+        with:
+          path: site/.smooth-cache
+          key: smooth-${{ hashFiles('site/src/shots/**/*.png', 'site/build.py') }}
+          restore-keys: smooth-
       - name: Build the website
         working-directory: site
         run: |

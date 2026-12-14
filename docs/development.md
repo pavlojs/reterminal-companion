@@ -44,6 +44,7 @@ Seeed's pages: [docs](https://www.seeedstudio.com/sticky/docs/),
     firmware/test/games/run.sh                 # Solitaire, Mines, Four in a Row, Chess, Bimaru and the daily Sudoku and Nonogram: their rules, on this computer
     firmware/test/bus/run.sh                   # the Bus app's stop codes and its TfL and NextBuses parsers, on this computer
     apps/clujbus/test/run.sh                   # ClujBus (an app): Romania's time, the 20 minute window and the timetables, on this computer
+    apps/calc/test/run.sh                      # Calculator (an app): its sums, and the app with a stand-in firmware, on this computer
     firmware/tools/board.py put book.epub books/book.epub    # a file onto the board's microSD card, over the cable
 
 Needs [`arduino-cli`](https://arduino.github.io/arduino-cli/) with the

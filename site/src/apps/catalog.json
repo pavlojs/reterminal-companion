@@ -2,6 +2,40 @@
  "v": 2,
  "apps": [
   {
+   "id": "calc",
+   "name": "Calculator",
+   "version": "1.0.0",
+   "api": 2,
+   "description": "A pocket calculator with big seven-segment digits: + - x / (x and / first, as on a phone), percent, the sign and a back key, with the sum shown above the result. The OK button is =. The decimal comma in every language but English. What's on the display is still there when you come back.",
+   "author": "inlanger",
+   "category": "home",
+   "tags": [
+    "calculator",
+    "maths",
+    "percent",
+    "numbers"
+   ],
+   "regions": [],
+   "languages": [
+    "en",
+    "es",
+    "pt",
+    "fr",
+    "de",
+    "it",
+    "ru",
+    "tr",
+    "pl",
+    "ro",
+    "uk"
+   ],
+   "needs": {},
+   "updated": "2026-12-12",
+   "size": 20480,
+   "sha256": "896957b2225363990fc37cb7e9ca6e0862e2dcc52fa4762c8d12ae288cda240c",
+   "url": "calc-1.0.0.sapp"
+  },
+  {
    "id": "clujbus",
    "name": "ClujBus",
    "version": "1.0.1",

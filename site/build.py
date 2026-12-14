@@ -108,6 +108,8 @@ KIT = "brand/sticky-os-brand-kit.zip"
 
 HERE = pathlib.Path(__file__).resolve().parent
 SRC, DIST = HERE / "src", HERE / "dist"
+SMOOTH_CACHE = HERE / ".smooth-cache"  # drawn smooth screenshots, kept between builds (not published)
+SMOOTH_V = 1  # change it when smooth_versions() draws differently: the cache starts afresh
 
 
 def header(rel):
@@ -203,21 +205,33 @@ def smooth_versions(png, name):
         im = im.resize((im.width // 2, im.height // 2), Image.NEAREST)  # saved doubled: the board's own pixels
     if im.size not in PANEL:
         return []
-    k = 6
-    big = im.resize((im.width * k, im.height * k), Image.NEAREST).filter(ImageFilter.GaussianBlur(0.55 * k))
-    lo, hi = 96, 160
-    big = big.point([0 if v <= lo else 255 if v >= hi else (v - lo) * 255 // (hi - lo) for v in range(256)])
     # In shots/smooth/, named with a fingerprint of the capture: a changed capture gets new
     # names, so the browser may keep these for a year (src/_headers) and never shows a stale one.
     # name: the capture's path under shots/, "-" for "/" (demo/chess/01-new -> demo-chess-01-new).
     tag = hashlib.sha256(png.read_bytes()).hexdigest()[:10]
     folder = DIST / "shots" / "smooth"
     folder.mkdir(exist_ok=True)
+    # Drawing them is most of the build: each is kept in SMOOTH_CACHE (CI keeps the folder
+    # between runs), under the capture's fingerprint and SMOOTH_V, and copied when it's there.
+    sizes = [(im.width * scale, im.height * scale) for scale in (1, 2, 3)]
+    cached = [SMOOTH_CACHE / f"v{SMOOTH_V}.{name}.{w}.{tag}.webp" for w, _ in sizes]
+    if all(c.exists() for c in cached):
+        out = []
+        for (w, _), c in zip(sizes, cached):
+            path = folder / f"{name}.{w}.{tag}.webp"
+            shutil.copyfile(c, path)
+            out.append((w, path))
+        return out
+    k = 6
+    big = im.resize((im.width * k, im.height * k), Image.NEAREST).filter(ImageFilter.GaussianBlur(0.55 * k))
+    lo, hi = 96, 160
+    big = big.point([0 if v <= lo else 255 if v >= hi else (v - lo) * 255 // (hi - lo) for v in range(256)])
+    SMOOTH_CACHE.mkdir(exist_ok=True)
     out = []
-    for scale in (1, 2, 3):
-        w, h = im.width * scale, im.height * scale
+    for (w, h), c in zip(sizes, cached):
         path = folder / f"{name}.{w}.{tag}.webp"
         big.resize((w, h), Image.LANCZOS).save(path, "WEBP", quality=88, method=6)
+        shutil.copyfile(path, c)
         out.append((w, path))
     return out
 
