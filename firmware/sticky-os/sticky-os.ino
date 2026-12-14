@@ -1525,7 +1525,7 @@ static void drawWeather() {
   textRight(W - 30, BODY_Y + (TALL ? 26 : 98), &FreeSans9pt7b, T(S_WEATHER_TAP_DAY));
   skyIcon(TALL ? 88 : 120, BODY_Y + 112, iconSize, weather.code);
   canvas->setTextSize(2);
-  tempText(textX, BODY_Y + 120, &FreeSansBold24pt7b, round(shownTemp(weather.temp)), 0, tempUnit(), 8);
+  int tempRight = tempText(textX, BODY_Y + 120, &FreeSansBold24pt7b, round(shownTemp(weather.temp)), 0, tempUnit(), 8);
   canvas->setTextSize(1);
   text(textX, BODY_Y + 168, TALL ? &FreeSansBold12pt7b : &FreeSansBold18pt7b, skyText(weather.code));
   int y = BODY_Y + 206;
@@ -1547,9 +1547,11 @@ static void drawWeather() {
     text(30, y += 34, &FreeSans12pt7b, line);
     y += 22;
   } else {
-    if (textX + textW(&FreeSans12pt7b, line) + 24 + textW(&FreeSans12pt7b, indoors) < W - 30) textRight(W - 30, y, &FreeSans12pt7b, indoors);
+    // The right column: where, when, the hint (drawn above), and the local
+    // sensor under them, when it clears the temperature.
     textRight(W - 30, BODY_Y + 40, &FreeSansBold12pt7b, weatherPlace());
     textRight(W - 30, BODY_Y + 70, stale ? &FreeSansBold12pt7b : &FreeSans12pt7b, updated);
+    if (tempRight + 16 < W - 30 - textW(&FreeSans12pt7b, indoors)) textRight(W - 30, BODY_Y + 126, &FreeSans12pt7b, indoors);
     y += 26;
   }
   canvas->drawFastHLine(30, y, W - 60, INK);
