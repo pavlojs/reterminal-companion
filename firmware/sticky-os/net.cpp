@@ -13,6 +13,7 @@
 #include "esp_mac.h"
 #include "esp_sleep.h"
 #include "esp_sntp.h"
+#include "here.h"
 #include "letsencrypt_ca.h"
 #include "ota.h"
 #include "settings.h"
@@ -97,6 +98,7 @@ static void autoTimezone(const String &body) {
 bool weatherConfigured() {
   return cfg::flag("weather.locate") || (cfg::isSet("weather.lat") && cfg::isSet("weather.lon"));
 }
+bool weatherFixed() { return cfg::isSet("weather.lat") && cfg::isSet("weather.lon"); }
 bool busConfigured() {
   char codes[BUS_MAX_STOPS][BUS_CODE_MAX];
   return busStopCodes(cfg::str("bus.stops").c_str(), codes, BUS_MAX_STOPS) > 0;
@@ -461,6 +463,22 @@ static int numbersAfter(const String &json, const char *key, int from, float *ou
 // never freed memory). Loaded in netBegin(), before the network task.
 static char place[48], latitude[12], longitude[12];
 
+// A fixed place (both coordinates) is home. With weather.away on, the board
+// is away on any network but the first saved one: the place above is then
+// the town found from the internet address, and home is Weather's other
+// place (a sideways swipe). On the first network the place is home, and
+// nothing is looked up.
+static char homePlace[48], homeLat[12], homeLon[12];
+static volatile bool away, testAway, relocateAsk;
+static volatile uint32_t placeGen;  // one more each time the place changes
+
+static void setPlace(const char *name, const char *lat, const char *lon) {
+  utf8Copy(place, name, sizeof place);
+  strlcpy(latitude, lat, sizeof latitude);
+  strlcpy(longitude, lon, sizeof longitude);
+  placeGen = placeGen + 1;
+}
+
 static void loadWhere() {
   initRtcOnce();
   utf8Copy(place, cfg::str("weather.place").c_str(), sizeof place);
@@ -469,7 +487,10 @@ static void loadWhere() {
     snprintf(latitude, sizeof latitude, "%.2f", cfg::real("weather.lat"));
     snprintf(longitude, sizeof longitude, "%.2f", cfg::real("weather.lon"));
   }
-  if (cfg::flag("weather.locate") && rtcLocated && rtcLat[0] && rtcLon[0]) {
+  utf8Copy(homePlace, place, sizeof homePlace);
+  strlcpy(homeLat, latitude, sizeof homeLat);
+  strlcpy(homeLon, longitude, sizeof homeLon);
+  if (cfg::flag("weather.locate") && !weatherFixed() && rtcLocated && rtcLat[0] && rtcLon[0]) {
     utf8Copy(place, rtcPlace, sizeof place);
     strlcpy(latitude, rtcLat, sizeof latitude);
     strlcpy(longitude, rtcLon, sizeof longitude);
@@ -484,6 +505,19 @@ void netBegin() {
 
 bool netDemo;
 const char *weatherPlace() { return netDemo ? "Lisbon" : place; }
+const char *weatherHomePlace() { return netDemo ? "Lisbon" : homePlace; }
+bool weatherAway() { return away; }
+uint32_t weatherPlaceGen() { return placeGen; }
+float weatherKmFromHome() { return hereDistanceKm(atof(homeLat), atof(homeLon), atof(latitude), atof(longitude)); }
+void weatherTestAway(bool on) {
+  testAway = on, relocateAsk = true;
+  Serial.printf("weather: %s\n", on ? "TESTING, as if on another network than home's" : "home's network as it is");
+}
+bool weatherRelocateAsked() {
+  bool asked = relocateAsk;
+  relocateAsk = false;
+  return asked;
+}
 
 bool weatherKnowsWhere() { return latitude[0] && longitude[0]; }
 
@@ -508,8 +542,28 @@ static String textAfter(const String &json, const char *key) {
   return json.substring(at, json.indexOf('"', at));
 }
 
+// Home's network: the first one saved.
+static bool onHomeNetwork() {
+  if (testAway) return false;
+  std::vector<WifiCred> nets = cfg::wifiNetworks();
+  return !nets.empty() && netName() == nets[0].ssid;
+}
+
+// The town from the internet address, when there's one to find: without a
+// fixed place (weather.locate), or with one away from home (weather.away).
+// True when that's done, or there's nothing to find; false to try again later.
 bool weatherLocate() {
-  if (!cfg::flag("weather.locate") || !netUp()) return false;
+  bool fixed = weatherFixed();
+  if (fixed && (!cfg::flag("weather.away") || onHomeNetwork())) {
+    if (away) {
+      away = false;
+      setPlace(homePlace, homeLat, homeLon);
+      Serial.println("weather: home again");
+    }
+    return true;
+  }
+  if (!fixed && !cfg::flag("weather.locate")) return true;
+  if (!netUp()) return false;
   HTTPClient http;
   http.setTimeout(6000);
   http.setConnectTimeout(NET_CONNECT_MS);
@@ -527,9 +581,12 @@ bool weatherLocate() {
   char la[12], lo[12];
   snprintf(la, sizeof la, "%.2f", lat);
   snprintf(lo, sizeof lo, "%.2f", lon);
-  strlcpy(latitude, la, sizeof latitude);
-  strlcpy(longitude, lo, sizeof longitude);
-  utf8Copy(place, city.c_str(), sizeof place);
+  setPlace(city.c_str(), la, lo);
+  if (fixed) {
+    away = true;
+    Serial.printf("weather: away from home, the address is in %s\n", place);
+    return true;
+  }
   strlcpy(rtcLat, la, sizeof rtcLat);
   strlcpy(rtcLon, lo, sizeof rtcLon);
   utf8Copy(rtcPlace, city.c_str(), sizeof rtcPlace);
@@ -538,9 +595,10 @@ bool weatherLocate() {
   return true;
 }
 
-bool fetchWeather(Weather &w, String &error) {
+bool fetchWeather(Weather &w, String &error, bool home) {
   error = "";
-  if (!netUp() || !weatherKnowsWhere()) return error = T(S_N_NO_WIFI), false;
+  const char *lat = home ? homeLat : latitude, *lon = home ? homeLon : longitude;
+  if (!netUp() || !lat[0] || !lon[0]) return error = T(S_N_NO_WIFI), false;
   NetTls use;
   WiFiClientSecure tls;
   tls.setCACert(LETSENCRYPT_CA);  // api.open-meteo.com is on Let's Encrypt
@@ -549,7 +607,7 @@ bool fetchWeather(Weather &w, String &error) {
   HTTPClient http;
   http.setTimeout(10000);
   http.setConnectTimeout(NET_CONNECT_MS);
-  String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + latitude + "&longitude=" + longitude +
+  String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + lat + "&longitude=" + lon +
                "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m"
                "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5";
   if (!http.begin(tls, url)) return error = T(S_N_WEATHER_BAD_ADDRESS), false;
@@ -600,7 +658,7 @@ bool fetchWeather(Weather &w, String &error) {
   r.ok = true;
   r.at = now;
   w = r;
-  autoTimezone(body);
+  if (!home) autoTimezone(body);  // the clock follows the place, not a look at home from away
   Serial.printf("weather: %.1f C, code %d, %d days\n", w.temp, w.code, w.days);
   return true;
 }
@@ -767,9 +825,10 @@ static int valuesAfter(const String &json, const char *key, int from, float *out
   return n;
 }
 
-bool fetchHourly(long date, HourlyDay &out, String &error) {
+bool fetchHourly(long date, HourlyDay &out, String &error, bool home) {
   error = "";
-  if (!netUp() || !weatherKnowsWhere()) return error = T(S_N_NO_WIFI), false;
+  const char *lat = home ? homeLat : latitude, *lon = home ? homeLon : longitude;
+  if (!netUp() || !lat[0] || !lon[0]) return error = T(S_N_NO_WIFI), false;
   NetTls use;
   WiFiClientSecure tls;
   tls.setCACert(LETSENCRYPT_CA);  // api.open-meteo.com, as fetchWeather
@@ -780,7 +839,7 @@ bool fetchHourly(long date, HourlyDay &out, String &error) {
   http.setConnectTimeout(NET_CONNECT_MS);
   char day[12];
   snprintf(day, sizeof day, "%04ld-%02ld-%02ld", date / 10000, date / 100 % 100, date % 100);
-  String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + latitude + "&longitude=" + longitude +
+  String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + lat + "&longitude=" + lon +
                "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m"
                "&timezone=auto&start_date=" + day + "&end_date=" + day;
   if (!http.begin(tls, url)) return error = T(S_N_WEATHER_BAD_ADDRESS), false;

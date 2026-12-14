@@ -30,6 +30,7 @@ struct HourlyDay {
   uint16_t wind10[25];    // tenths of km/h
   uint8_t code[25];       // WMO weather code
   time_t at;              // when it was fetched
+  uint32_t place;         // whose hours: the screen's own tag, so another place's never show
 };
 
 // The forecast's entry for the local date of `day`; -1 when it has none
@@ -58,14 +59,25 @@ String netTimezone();     // the POSIX TZ in use (device.timezone, or the weathe
 
 // What each app needs set up (the settings), for its "set this up" screen.
 bool weatherConfigured();   // weather.locate, or weather.lat and weather.lon
+bool weatherFixed();        // weather.lat and weather.lon: that place is home
 bool telemetryConfigured(); // telemetry.enabled and mqtt.host
 bool busConfigured();       // bus.stops has a stop code in it
 
 bool weatherLocate();          // finds the town from the internet address; false if it can't
 bool weatherKnowsWhere();      // coordinates known: set, or found
 const char *weatherPlace();    // the town the forecast is for ("" if none)
+// Away from home (weather.away, a fixed place, on a network but the first
+// saved one): the place is the town found from the internet address, and
+// home is Weather's other place.
+bool weatherAway();
+const char *weatherHomePlace();  // home's name, from the settings
+float weatherKmFromHome();       // away: how far the place is from home
+uint32_t weatherPlaceGen();      // one more whenever the place changes
+void weatherTestAway(bool on);   // testing (serial "away on|off"): as if on another network than home's, until a restart
+bool weatherRelocateAsked();     // the network task: look the town up again (once)
 // False, with a short plain reason for the screen in `error`, if they failed.
-bool fetchWeather(Weather &w, String &error);
+// `home`: home's forecast while away (Weather's sideways swipe), nothing else changes.
+bool fetchWeather(Weather &w, String &error, bool home = false);
 // What computers left on the broker for an installed app: the retained messages under
 // sticky/app/<app id>/<channel>, the channel being the sender's name. How many (up to max), -1 if
 // the broker couldn't be asked (`error` says why).
@@ -76,7 +88,7 @@ struct AppMessage {
 };
 bool appBrokerConfigured();  // mqtt.host
 int fetchAppMessages(const char *appId, AppMessage *out, int max, String &error);
-bool fetchHourly(long date, HourlyDay &out, String &error);
+bool fetchHourly(long date, HourlyDay &out, String &error, bool home = false);
 // One bus stop's departures (bus.h): TfL for London's stops, NextBuses
 // through TransportAPI for the rest, which needs bus.tapi_id and
 // bus.tapi_key (busNeedsKey). b.code says which stop.

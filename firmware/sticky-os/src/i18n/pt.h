@@ -80,6 +80,7 @@
 {S_WEATHER_INDOORS, "Sensor local: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "A previsão está desatualizada."},
+{S_WEATHER_FROM_HOME, "a %s de casa, segundo o IP"},
 {S_TODAY, "Hoje"},
 {S_SPEND_SETUP, "Gastos IA mostra o que a sua chave OpenRouter gastou. Precisa dessa chave e do serviço de IA definido como https://openrouter.ai/api (app de configuração, em Notes)."},
 {S_SPEND_NONE, "Ainda sem números de gastos"},

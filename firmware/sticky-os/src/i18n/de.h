@@ -79,6 +79,7 @@
 {S_WEATHER_INDOORS, "Lokaler Sensor: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Die Vorhersage ist veraltet."},
+{S_WEATHER_FROM_HOME, "%s von zu Hause, laut IP-Adresse"},
 {S_TODAY, "Heute"},
 {S_SPEND_SETUP, "KI-Kosten zeigt, was dein OpenRouter-Schlüssel ausgegeben hat. Dafür braucht es diesen Schlüssel und als KI-Dienst https://openrouter.ai/api (Setup-App, unter Notes)."},
 {S_SPEND_NONE, "Noch keine Kostenwerte"},

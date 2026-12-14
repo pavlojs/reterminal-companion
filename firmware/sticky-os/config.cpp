@@ -22,6 +22,7 @@ static const CfgKey KEYS[] = {
   {"weather.place",       "wx_place",    CFG_STR,    false, CHK_TEXT,   0,    40,    "",                       "Town shown with the weather"},
   {"weather.lat",         "wx_lat",      CFG_FLOAT,  false, CHK_TEXT,   -90,  90,    "",                       "Latitude"},
   {"weather.lon",         "wx_lon",      CFG_FLOAT,  false, CHK_TEXT,   -180, 180,   "",                       "Longitude"},
+  {"weather.away",        "wx_away",     CFG_BOOL,   false, CHK_TEXT,   0,    0,     "false",                  "Away from home: the town from the internet address"},
   {"openai.api_key",      "oai_key",     CFG_STR,    true,  CHK_TOKEN,  20,   256,   "",                       "OpenAI API key"},
   {"openai.base_url",     "oai_base",    CFG_STR,    false, CHK_URL,    0,    200,   "",                       "AI service with OpenAI's paths (https), e.g. https://openrouter.ai/api; empty: OpenAI"},
   {"openai.read_key",     "oai_read",    CFG_STR,    true,  CHK_TOKEN,  20,   256,   "",                       "OpenRouter read-only key"},
@@ -227,6 +228,12 @@ static const struct {
                       "whoever takes the board can read its keys out over USB, and a key that can write lets them create keys "
                       "and spend all your credit. A read-only key gives away only your spending numbers and key names. Reading "
                       "them costs nothing. If the board is lost, delete this key in OpenRouter."},
+  {"weather.away", "Needs Latitude and Longitude: that place is home, and Find my town automatically no longer applies. "
+                   "On the first network in your WiFi list, the clock, the home screen and Weather always show home, and "
+                   "nothing is looked up. On any other network, such as your phone's hotspot, the board finds its town from "
+                   "its internet address (ip-api.com, once for each network) and shows that everywhere, with how far it is "
+                   "from home; in Weather, a sideways swipe shows home. On a phone's mobile data that town is your "
+                   "operator's, which can be far off. Off: always home."},
 };
 
 namespace cfg {

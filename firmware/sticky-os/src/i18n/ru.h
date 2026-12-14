@@ -79,6 +79,7 @@
 {S_WEATHER_INDOORS, "Локальный датчик: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Прогноз устарел."},
+{S_WEATHER_FROM_HOME, "%s от дома, по IP-адресу"},
 {S_TODAY, "Сегодня"},
 {S_SPEND_SETUP, "«Траты на ИИ» показывают, сколько потратил ваш ключ OpenRouter. Нужны этот ключ и сервис ИИ https://openrouter.ai/api (приложение настройки, раздел Notes)."},
 {S_SPEND_NONE, "Данных о тратах пока нет"},

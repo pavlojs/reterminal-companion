@@ -79,6 +79,7 @@
 {S_WEATHER_INDOORS, "Czujnik lokalny: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Prognoza jest nieaktualna."},
+{S_WEATHER_FROM_HOME, "%s od domu, wg adresu IP"},
 {S_TODAY, "Dziś"},
 {S_SPEND_SETUP, "Wydatki AI pokazują, ile wydał Twój klucz OpenRouter. Potrzebny jest ten klucz i usługa AI ustawiona na https://openrouter.ai/api (aplikacja konfiguracyjna, część Notes)."},
 {S_SPEND_NONE, "Brak danych o wydatkach"},

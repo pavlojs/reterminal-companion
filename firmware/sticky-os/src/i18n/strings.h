@@ -88,6 +88,7 @@ S(S_WEATHER_LINE, "Humidity %d%%     Wind %.0f km/h")  // one line, 12pt
 S(S_WEATHER_INDOORS, "Local sensor: %s %s, %.0f%%")  // "Local sensor: 21.5 C, 45%": the number already formatted, then the unit; its first words as S_CLOCK_SENSOR
 S(S_WEATHER_PLACE_UPDATED, "%s, %s")  // portrait: "Lisbon, updated 14:32"
 S(S_WEATHER_OUT_OF_DATE, "The forecast is out of date.")
+S(S_WEATHER_FROM_HOME, "%s from home, by the internet address")  // Weather away from home, under the town's name: %s a distance ("15 km", "300 m")
 S(S_TODAY, "Today")  // weather: the first day's column (~120 px in landscape, bold 12pt)
 S(S_SPEND_SETUP, "AI spend shows what your OpenRouter key has spent. It needs that key, and the AI service set to https://openrouter.ai/api (the setup app, under Notes).")  // under the app's name, wraps
 S(S_SPEND_NONE, "No spending numbers yet")  // bold 18pt, centred

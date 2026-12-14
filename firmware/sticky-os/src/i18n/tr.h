@@ -79,6 +79,7 @@
 {S_WEATHER_INDOORS, "Yerel sensör: %s %s, %%%.0f"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Tahmin güncel değil."},
+{S_WEATHER_FROM_HOME, "evden %s, IP adresine göre"},
 {S_TODAY, "Bugün"},
 {S_SPEND_SETUP, "YZ harcaması, OpenRouter anahtarınızın ne harcadığını gösterir. Bu anahtar ve YZ hizmeti olarak https://openrouter.ai/api gerekir (kurulum uygulaması, Notes altında)."},
 {S_SPEND_NONE, "Henüz harcama verisi yok"},

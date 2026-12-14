@@ -79,6 +79,7 @@
 {S_WEATHER_INDOORS, "Senzor local: %s %s, %.0f%%"},
 {S_WEATHER_PLACE_UPDATED, "%s, %s"},
 {S_WEATHER_OUT_OF_DATE, "Prognoza nu mai e actuală."},
+{S_WEATHER_FROM_HOME, "la %s de casă, după IP"},
 {S_TODAY, "Azi"},
 {S_SPEND_SETUP, "Cheltuieli IA arată cât a cheltuit cheia dumneavoastră OpenRouter. Are nevoie de această cheie și de serviciul IA setat la https://openrouter.ai/api (aplicația de configurare, la Notes)."},
 {S_SPEND_NONE, "Nicio cifră de cheltuieli încă"},

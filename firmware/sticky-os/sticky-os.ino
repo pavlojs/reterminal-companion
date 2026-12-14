@@ -122,6 +122,7 @@
 #include "influx.h"
 #include "json.h"
 #include "lock.h"
+#include "here.h"
 #include "net.h"
 #include "notes.h"
 #include "photos.h"
@@ -364,6 +365,11 @@ struct CalHit { int16_t x, y, w, h; CalEvent e; };
 
 static Weather weather;
 static Spend spend;  // AI spend: the key's, and the account's with openai.read_key
+// Weather away from home (net.h): home's forecast, for Weather's sideways swipe.
+static volatile bool weatherHomeShown;  // Weather shows home while away; the place again when Weather closes
+static Weather weatherHome;             // under dataLock
+static String weatherHomeError;         // under dataLock
+static volatile bool weatherHomeAsk;    // the network task fetches home's forecast
 static bool photosReady;  // the card is mounted and has JPEGs
 // Photos: the board's own (photostore.h) first, then the card's.
 static int photoTotal() { return photoStoreCount() + (photosReady ? photosCount() : 0); }
@@ -1508,10 +1514,31 @@ static void failureLine(int y, const String &why) {
   if (why.length()) textCentre(W / 2, y, &FreeSans12pt7b, fitted(&FreeSans12pt7b, why, W - 40).c_str());
 }
 
+// Away from home, Weather shows the place (the town found from the internet
+// address) and, swiped sideways, home. The forecast on screen, and two dots,
+// home's first, the one on screen filled.
+static bool weatherHomeShowing() { return weatherHomeShown && weatherAway(); }
+static const Weather &shownWeather() { return weatherHomeShowing() ? weatherHome : weather; }
+static void placeDots(int x, int cy, bool homeShown) {
+  for (int i = 0; i < 2; i++)
+    if ((i == 0) == homeShown) canvas->fillCircle(x + 16 * i, cy, 5, INK);
+    else canvas->drawCircle(x + 16 * i, cy, 5, INK);
+}
+
 static void drawWeather() {
   char line[64];
   if (!weatherConfigured()) return drawSetupHint(T(S_WEATHER_SETUP_TITLE), T(S_WEATHER_SETUP));
-  if (!weather.ok) {
+  const Weather &w = shownWeather();
+  if (weatherHomeShowing() && !w.ok) {  // home, swiped to: not fetched yet, or it failed
+    placeDots(W / 2 - 8, BODY_Y + 40, true);
+    textCentre(W / 2, H / 2 - 10, &FreeSansBold18pt7b, T(netUp() ? S_WEATHER_NONE : S_WEATHER_NONE_NO_WIFI));
+    if (!weatherHomeAsk) {
+      if (netUp()) failureLine(H / 2 + 34, weatherHomeError);
+      textCentre(W / 2, H / 2 + 70, &FreeSans12pt7b, T(S_PRESS_OK_RETRY));
+    }
+    return;
+  }
+  if (!w.ok) {
     textCentre(W / 2, H / 2 - 10, &FreeSansBold18pt7b, T(netUp() ? S_WEATHER_NONE : S_WEATHER_NONE_NO_WIFI));
     failureLine(H / 2 + 34, netUp() ? weatherError : String());
     // No network saved at all: OK can't help, so say where WiFi is set.
@@ -1522,14 +1549,15 @@ static void drawWeather() {
   // (or on now, for today) opens its hours.
   weatherDayHits = 0;
   int iconSize = TALL ? 130 : 170, textX = TALL ? 170 : 240;
-  textRight(W - 30, BODY_Y + (TALL ? 26 : 98), &FreeSans9pt7b, T(S_WEATHER_TAP_DAY));
-  skyIcon(TALL ? 88 : 120, BODY_Y + 112, iconSize, weather.code);
+  bool dots = weatherAway(), homeShown = weatherHomeShowing(), awayShown = dots && !homeShown;
+  if (TALL || !awayShown) textRight(W - 30, BODY_Y + (TALL ? 26 : 98), &FreeSans9pt7b, T(S_WEATHER_TAP_DAY));
+  skyIcon(TALL ? 88 : 120, BODY_Y + 112, iconSize, w.code);
   canvas->setTextSize(2);
-  int tempRight = tempText(textX, BODY_Y + 120, &FreeSansBold24pt7b, round(shownTemp(weather.temp)), 0, tempUnit(), 8);
+  int tempRight = tempText(textX, BODY_Y + 120, &FreeSansBold24pt7b, round(shownTemp(w.temp)), 0, tempUnit(), 8);
   canvas->setTextSize(1);
-  text(textX, BODY_Y + 168, TALL ? &FreeSansBold12pt7b : &FreeSansBold18pt7b, skyText(weather.code));
+  text(textX, BODY_Y + 168, TALL ? &FreeSansBold12pt7b : &FreeSansBold18pt7b, skyText(w.code));
   int y = BODY_Y + 206;
-  snprintf(line, sizeof line, T(S_WEATHER_LINE), weather.humidity, weather.wind);
+  snprintf(line, sizeof line, T(S_WEATHER_LINE), w.humidity, w.wind);
   text(TALL ? 30 : textX, TALL ? (y += 24) : y, &FreeSans12pt7b, line);
   char indoors[64] = "";
   if (now.climate) {
@@ -1539,23 +1567,46 @@ static void drawWeather() {
     snprintf(indoors, sizeof indoors, T(S_WEATHER_INDOORS), number, tempUnit(), now.humidity);
   }
   bool stale;
-  String upd = updatedText(weather.at, WEATHER_EVERY_MIN, &stale);
+  String upd = updatedText(w.at, WEATHER_EVERY_MIN, &stale);
   const char *updated = upd.c_str();
+  // Where: the place's name, or home's; away, how far the place is from home.
+  const char *title = homeShown ? weatherHomePlace() : weatherPlace();
+  char where[64] = "";
+  if (awayShown) {
+    char km[16];
+    hereDistanceText(weatherKmFromHome(), km, sizeof km);
+    decimalFix(km);
+    snprintf(where, sizeof where, T(S_WEATHER_FROM_HOME), km);
+  }
   if (TALL) {
     text(30, y += 34, &FreeSans12pt7b, indoors);
-    snprintf(line, sizeof line, T(S_WEATHER_PLACE_UPDATED), weatherPlace(), updated);
-    text(30, y += 34, &FreeSans12pt7b, line);
+    if (awayShown) {  // the town found away from home: its name, how far it is, and when, a line each
+      text(30, y += 34, &FreeSans12pt7b, fitted(&FreeSans12pt7b, title, W - 60 - 44).c_str());
+      placeDots(W - 46, y - 7, false);
+      text(30, y += 30, &FreeSans12pt7b, fitted(&FreeSans12pt7b, where, W - 60).c_str());
+      text(30, y += 30, &FreeSans12pt7b, updated);
+    } else {
+      snprintf(line, sizeof line, T(S_WEATHER_PLACE_UPDATED), title, updated);
+      text(30, y += 34, &FreeSans12pt7b, fitted(&FreeSans12pt7b, line, W - 60 - (dots ? 44 : 0)).c_str());
+      if (dots) placeDots(W - 46, y - 7, true);
+    }
     y += 22;
   } else {
     // The right column: where, when, the hint (drawn above), and the local
     // sensor under them, when it clears the temperature.
-    textRight(W - 30, BODY_Y + 40, &FreeSansBold12pt7b, weatherPlace());
-    textRight(W - 30, BODY_Y + 70, stale ? &FreeSansBold12pt7b : &FreeSans12pt7b, updated);
+    textRight(W - 30, BODY_Y + 40, &FreeSansBold12pt7b, title);
+    if (dots) placeDots(W - 30 - textW(&FreeSansBold12pt7b, title) - 40, BODY_Y + 34, homeShown);
+    if (awayShown) {
+      textRight(W - 30, BODY_Y + 70, &FreeSans12pt7b, where);
+      textRight(W - 30, BODY_Y + 98, stale ? &FreeSansBold9pt7b : &FreeSans9pt7b, updated);
+    } else {
+      textRight(W - 30, BODY_Y + 70, stale ? &FreeSansBold12pt7b : &FreeSans12pt7b, updated);
+    }
     if (tempRight + 16 < W - 30 - textW(&FreeSans12pt7b, indoors)) textRight(W - 30, BODY_Y + 126, &FreeSans12pt7b, indoors);
     y += 26;
   }
   canvas->drawFastHLine(30, y, W - 60, INK);
-  if (weather.days && weather.dayDate[0] <= localDate(time(nullptr)) && weatherDayHits < 6) {  // now: today's hours
+  if (w.days && w.dayDate[0] <= localDate(time(nullptr)) && weatherDayHits < 6) {  // now: today's hours
     long today = localDate(time(nullptr));
     weatherDayHit[weatherDayHits++] = {0, (int16_t)BODY_Y, (int16_t)W, (int16_t)(y - BODY_Y), today};
   }
@@ -1566,32 +1617,33 @@ static void drawWeather() {
   long today = localDate(nowT);
   int first = 0;
   if (timeKnown())
-    while (first < weather.days && weather.dayDate[first] < today) first++;
-  if (first >= weather.days) {
-    failureLine(y + 90, weatherError.length() ? weatherError : String(T(S_WEATHER_OUT_OF_DATE)));
+    while (first < w.days && w.dayDate[first] < today) first++;
+  if (first >= w.days) {
+    const String &why = homeShown ? weatherHomeError : weatherError;
+    failureLine(y + 90, why.length() ? why : String(T(S_WEATHER_OUT_OF_DATE)));
     return;
   }
-  for (int k = 0; first + k < weather.days; k++) {
+  for (int k = 0; first + k < w.days; k++) {
     int i = first + k;
     char dayName[24];
-    long dd = weather.dayDate[i];
+    long dd = w.dayDate[i];
     struct tm dt = {};
     dt.tm_year = dd / 10000 - 1900, dt.tm_mon = dd / 100 % 100 - 1, dt.tm_mday = dd % 100, dt.tm_hour = 12;
     time_t dayT = mktime(&dt);
     tStrftime(dayName, sizeof dayName, "%a", localtime(&dayT));
     const char *day = dd == today ? T(S_TODAY) : dayName;
-    snprintf(line, sizeof line, "%d / %d", wholeTemp(shownTemp(weather.dayMax[i])), wholeTemp(shownTemp(weather.dayMin[i])));
+    snprintf(line, sizeof line, "%d / %d", wholeTemp(shownTemp(w.dayMax[i])), wholeTemp(shownTemp(w.dayMin[i])));
     if (TALL) {
       int rowH = (H - y - 10) / 5, rowY = y + rowH * k;
       text(30, rowY + rowH / 2 + 8, &FreeSansBold12pt7b, day);
-      skyIcon(W / 2, rowY + rowH / 2, min(rowH - 10, 76), weather.dayCode[i]);
+      skyIcon(W / 2, rowY + rowH / 2, min(rowH - 10, 76), w.dayCode[i]);
       textRight(W - 30, rowY + rowH / 2 + 8, &FreeSans12pt7b, line);
       if (k) canvas->drawFastHLine(30, rowY, W - 60, INK);
       if (weatherDayHits < 6) weatherDayHit[weatherDayHits++] = {0, (int16_t)rowY, (int16_t)W, (int16_t)rowH, dd};
     } else {
       int column = (W - 60) / 5, cx = 30 + column * k + column / 2;
       textCentre(cx, y + 36, &FreeSansBold12pt7b, day);
-      skyIcon(cx, y + 93, 84, weather.dayCode[i]);
+      skyIcon(cx, y + 93, 84, w.dayCode[i]);
       textCentre(cx, y + 178, &FreeSans12pt7b, line);
       if (k) canvas->drawFastVLine(30 + column * k, y + 18, 160, INK);
       if (weatherDayHits < 6) weatherDayHit[weatherDayHits++] = {(int16_t)(30 + column * k), (int16_t)(y + 4), (int16_t)column, (int16_t)(H - y - 4), dd};
@@ -4172,6 +4224,7 @@ static void goHome() {
   calMode = CM_VIEW;
   settingsPage = SP_MAIN, listPage = 0;
   hourlyDate = 0;
+  weatherHomeShown = false;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;
   gamesLeave();
   int was = curAppId();
@@ -4707,10 +4760,15 @@ static volatile long hourlyAsk;         // the network task fetches this day
 static String hourlyError;              // under dataLock: why the last fetch failed
 static int hourlyPage;                  // portrait: the page of the list (-1: the one with the hour now)
 
+// Whose hours the screen wants: the place (which changes away from home and
+// back), or home, swiped to while away.
+static uint32_t hourlyPlaceTag() { return weatherPlaceGen() * 2 + (weatherHomeShowing() ? 1 : 0); }
+
 static const HourlyDay *hourlyFor(long date) {
   if (!hourlyCache) return nullptr;
+  uint32_t tag = hourlyPlaceTag();
   for (int i = 0; i < HOURLY_DAYS; i++)
-    if (hourlyCache[i].date == date && hourlyCache[i].hours) return &hourlyCache[i];
+    if (hourlyCache[i].date == date && hourlyCache[i].hours && hourlyCache[i].place == tag) return &hourlyCache[i];
   return nullptr;
 }
 
@@ -4750,14 +4808,16 @@ static void hourlyOpen(long date) {
 static void serviceHourly() {
   long date = hourlyAsk;
   if (!date) return;
+  uint32_t tag = hourlyPlaceTag();
   HourlyDay day;
   String error;
-  bool ok = fetchHourly(date, day, error);
+  bool ok = fetchHourly(date, day, error, tag & 1);
+  day.place = tag;
   xSemaphoreTake(dataLock, portMAX_DELAY);
-  if (ok && hourlyCache) {
-    int slot = 0;  // the same day again, else an empty slot, else the oldest
+  if (ok && hourlyCache && tag == hourlyPlaceTag()) {  // still the place on screen
+    int slot = 0;  // the same day of the same place again, else an empty slot, else the oldest
     for (int i = 0; i < HOURLY_DAYS; i++)
-      if (hourlyCache[i].date == date || !hourlyCache[i].date) { slot = i; break; }
+      if ((hourlyCache[i].date == date && hourlyCache[i].place == tag) || !hourlyCache[i].date) { slot = i; break; }
       else if (hourlyCache[i].at < hourlyCache[slot].at) slot = i;
     hourlyCache[slot] = day;
   }
@@ -4767,17 +4827,33 @@ static void serviceHourly() {
   fetchDone[APP_WEATHER] = true;
 }
 
+// On the network task: Weather swiped to home while away: home's forecast.
+static void serviceHome() {
+  if (!weatherHomeAsk) return;
+  Weather fresh;
+  String error;
+  bool ok = fetchWeather(fresh, error, true);
+  xSemaphoreTake(dataLock, portMAX_DELAY);
+  if (ok) weatherHome = fresh;
+  weatherHomeError = ok ? String() : error;
+  xSemaphoreGive(dataLock);
+  weatherHomeAsk = false;
+  fetchDone[APP_WEATHER] = true;
+}
+
 // The forecast's days that are today or later: the ones the arrows step through.
 static int hourlyDayIndex(long date) {
-  for (int i = 0; i < weather.days; i++)
-    if (weather.dayDate[i] == date) return i;
+  const Weather &w = shownWeather();
+  for (int i = 0; i < w.days; i++)
+    if (w.dayDate[i] == date) return i;
   return -1;
 }
 static void hourlyStep(int by) {
+  const Weather &w = shownWeather();
   long today = localDate(time(nullptr));
   int i = hourlyDayIndex(hourlyDate) + by;
-  if (i < 0 || i >= weather.days || weather.dayDate[i] < today) return;
-  hourlyOpen(weather.dayDate[i]);
+  if (i < 0 || i >= w.days || w.dayDate[i] < today) return;
+  hourlyOpen(w.dayDate[i]);
 }
 
 static const int HOURLY_HEAD_H = 64;
@@ -4789,7 +4865,8 @@ static void hourlyHead(const HourlyDay *d) {
   pillButton(16, y, bw, 48, fitted(&FreeSansBold12pt7b, T(S_BACK), bw - 16).c_str(), false, &FreeSansBold12pt7b);
   long today = localDate(time(nullptr));
   int at = hourlyDayIndex(hourlyDate);
-  bool prev = at > 0 && weather.dayDate[at - 1] >= today, next = at >= 0 && at + 1 < weather.days;
+  const Weather &w = shownWeather();
+  bool prev = at > 0 && w.dayDate[at - 1] >= today, next = at >= 0 && at + 1 < w.days;
   for (int k = 0; k < 2; k++) {  // < and >, drawn faint (one line) where there's no day
     int cx = W - 16 - ab / 2 - (k ? 0 : ab + 12), cy = y + 24;
     bool on = k ? next : prev;
@@ -5011,13 +5088,24 @@ static void hourlySwipe(int dx, int dy) {
 
 // A tap on the Weather app's own screen: a day opens its hours (the sky now: today's).
 static bool weatherTap(int x, int y) {
-  if (!weather.ok) return false;
+  if (!shownWeather().ok) return false;
   for (int i = 0; i < weatherDayHits; i++)
     if (x >= weatherDayHit[i].x && x < weatherDayHit[i].x + weatherDayHit[i].w && y >= weatherDayHit[i].y && y < weatherDayHit[i].y + weatherDayHit[i].h) {
       hourlyOpen(weatherDayHit[i].date);
       return true;
     }
   return false;
+}
+
+// Away from home, Weather sideways: the place, or home (fetched again when
+// half an hour old).
+static bool weatherSwipe(int dx, int dy) {
+  if (abs(dx) <= abs(dy) || !weatherAway()) return false;
+  weatherHomeShown = !weatherHomeShown;
+  if (weatherHomeShown && (!weatherHome.ok || time(nullptr) - weatherHome.at > 30 * 60)) weatherHomeAsk = true;
+  Serial.printf("weather: %s\n", weatherHomeShown ? "home" : "the town away from home");
+  render(false);
+  return true;
 }
 
 // ---------------------------------------------------------------- recipes
@@ -6118,6 +6206,7 @@ static void serviceWifiAsks() {
     fetchDone[APP_SETTINGS] = true;
   }
   serviceHourly();  // Weather -> a day's hours
+  serviceHome();    // Weather, swiped to home while away
   serviceQuote();   // Quote of the Day
 }
 
@@ -6133,6 +6222,7 @@ static void netTask(void *) {
   uint32_t nextAt[3] = {};
   uint8_t fails[3] = {};
   bool located = false, timeWasKnown = false, trialChecked = false;
+  String locatedOn;  // the network the town was looked up on: on another, again (home, or away)
   uint32_t locateAt = 0, connectAt = 0, connectGap = 0;
   uint8_t locateFails = 0;
   for (;;) {
@@ -6161,8 +6251,10 @@ static void netTask(void *) {
     }
     if (timeKnown() && !timeWasKnown) timeWasKnown = fetchDone[APP_CLOCK] = true;
     if (netUp()) {
+      String on = netName();
+      if (weatherRelocateAsked() || on != locatedOn) located = false, locateAt = 0, locateFails = 0, locatedOn = on;
       if (!located && (!locateAt || (int32_t)(millis() - locateAt) >= 0)) {
-        located = weatherLocate() || !cfg::flag("weather.locate");
+        located = weatherLocate();
         locateFails = located ? 0 : min<uint8_t>(locateFails + 1, 6);
         locateAt = millis() + backoffMs(locateFails);
         if (!locateAt) locateAt = 1;
@@ -6440,6 +6532,7 @@ static void openApp(int next) {
   app = (next + APP_COUNT) % APP_COUNT;
   if (app == APP_CALENDAR) calMode = CM_VIEW, calendarPage = 0;  // it opens on today
   hourlyDate = 0;
+  weatherHomeShown = false;  // Weather opens on the place
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
@@ -6475,6 +6568,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (app == APP_QR && qrSwipe(dx, dy)) return;              // next / previous QR card
   if (app == APP_SDAPPS && sdAppsSwipe(dx, dy)) return;      // to the app on the card, if it takes them
   if (app == APP_WEATHER && hourlyDate) return hourlySwipe(dx, dy);  // a day's hours: sideways the next day
+  if (app == APP_WEATHER && weatherSwipe(dx, dy)) return;            // away from home, sideways: the place or home
   if (app == APP_RECIPES && recipesSwipe(dx, dy)) return;
   if (app == APP_NOTES && notesTyping) return;            // typing: a sloppy tap mustn't change app
   if (app == APP_SETTINGS && (wifiTyping || wifiJoining)) return;
@@ -6562,6 +6656,10 @@ static void action() {  // OK, or a tap in the middle of the screen
   if (app == APP_CALENDAR) return calendarAction();
   if (app == APP_WEATHER && hourlyDate) {  // OK: back from a day's hours
     hourlyDate = 0;
+    return render(false);
+  }
+  if (app == APP_WEATHER && weatherHomeShowing()) {  // OK on home, swiped to: fetch it again
+    weatherHomeAsk = true;
     return render(false);
   }
   if (app == APP_QUOTE) return quoteNew();
@@ -6994,6 +7092,8 @@ static void devCommands() {
       qrCommand(line.substring(2));
     } else if (line == "clujbus" || line.startsWith("clujbus ")) {  // the ClujBus app's state and test commands (clujbus.ino)
       clujBusCommand(line.substring(7));  // clujbus_legacy.ino
+    } else if (line == "away on" || line == "away off") {  // Weather: as if on a network other than home's (testing, until a restart)
+      weatherTestAway(line == "away on");
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 AI spend, 13 Bus), as OK in it does
       fetchFor(constrain(line.substring(6).toInt(), 0, APP_COUNT - 1), true);
     } else if (line == "wifi scan") {  // Settings -> WiFi -> Add network: the network task scans
@@ -7188,7 +7288,9 @@ static void silentRefreshTask(void *arg) {
 
   bool wOk = !needWeather;
   if (needWeather) {
-    if (!weatherKnowsWhere() && cfg::flag("weather.locate") && !silentShouldAbort()) weatherLocate();
+    // The town, when the board has none yet, or may be away from home (weatherLocate() asks nothing at home).
+    bool lookUp = weatherFixed() ? cfg::flag("weather.away") : !weatherKnowsWhere() && cfg::flag("weather.locate");
+    if (lookUp && !silentShouldAbort()) weatherLocate();
     if (weatherKnowsWhere() && !silentShouldAbort()) {
       Weather fresh;
       String err;
