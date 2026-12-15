@@ -7291,6 +7291,9 @@ static void devCommands() {
       sleepingNow = true;
       render(true);
       sleepingNow = false;
+    } else if (line == "boot preview") {  // the screen a start from off shows, without restarting (for `shot`)
+      drawBoot();
+      show(true);
     } else if (line == "demo on" || line == "demo off") {
       setDemo(line == "demo on");
     } else if (line.startsWith("lang ")) {  // lang <code>: Settings -> Language

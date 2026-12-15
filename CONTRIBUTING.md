@@ -44,6 +44,7 @@ without touching the board:
 | `full` | which apps are full screen: `full: photos on/off, quote on/off, qr on/off, on screen yes/no` |
 | `turn <0-4>` | rotation: 0 automatic, 1 landscape, 2 landscape flipped, 3 portrait, 4 portrait flipped |
 | `sleep`, `sleep preview` | deep sleep now, as Quick settings → Sleep now (the screen stays as it was, with a moon in the status bar); or draw that screen without sleeping, for `shot` |
+| `boot preview` | draw the boot screen without restarting, for `shot` |
 | `demo on` / `demo off` | made-up events, notes, town and network, for screenshots |
 | `shot` | the screen as drawn, as hex: `SHOT 800 480 <rotation>`, 480 rows, `END` |
 | `shot4` | the four-grey frame last sent to the panel (a photo with its status bar): `SHOT4 800 480 <rotation> <on screen 0/1>`, 480 rows of 2 bits a pixel (0 black), `END` |
