@@ -6942,10 +6942,22 @@ static void drawOffScreen() {
   }
   int top = (H - 480) / 2;
   drawCompanionBlock(top);
-  String hint = fitted(&FreeSans12pt7b, T(S_OFF_HINT), W - 80);
-  int x = (W - textW(&FreeSans12pt7b, hint.c_str()) + 30) / 2;
-  powerGlyph(x - 20, top + 423, 10, 2);
-  text(x, top + 431, &FreeSans12pt7b, hint.c_str());
+  // How to turn it on, after the power sign: one line, or two where the
+  // language's doesn't fit the width (Polish held upright, for one), broken
+  // after its first sentence ("Off." and how to turn it on).
+  String all = T(S_OFF_HINT);
+  std::vector<String> hint{all};
+  if (textW(&FreeSans12pt7b, all.c_str()) > W - 80) {
+    int dot = all.indexOf(". ");
+    hint = dot > 0 ? std::vector<String>{all.substring(0, dot + 1), all.substring(dot + 2)}
+                   : wrapped(&FreeSans12pt7b, all, W - 80);
+  }
+  for (size_t i = 0; i < hint.size() && i < 2; i++) {
+    String line = fitted(&FreeSans12pt7b, hint[i], W - 80);
+    int x = (W - textW(&FreeSans12pt7b, line.c_str()) + (i ? 0 : 30)) / 2;  // the first line makes room for the sign
+    if (!i) powerGlyph(x - 20, top + 423, 10, 2);
+    text(x, top + 431 + 30 * i, &FreeSans12pt7b, line.c_str());
+  }
   show(true);
 }
 
