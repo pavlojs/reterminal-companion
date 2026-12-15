@@ -253,7 +253,7 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   [Tutor's languages](#tutors-languages)).
 - `src/sticky_drivers/`: Seeed's screen and touch drivers (MIT), kept close to Seeed's; what we changed is listed in their README.
 - `src/brand/companion.h`: Companion's mark and name as 1-bit bitmaps (the boot screen,
-  About's first page), made from `firmware/tools/companion/mark.png` and GNU FreeFont's
+  Turn off's screen, About's first page), made from `firmware/tools/companion/mark.png` and GNU FreeFont's
   FreeSans Bold by `firmware/tools/gen_companion.py` (Pillow); run it again when they change.
 - `src/brand/brand.h`: the Sticky OS logo as 1-bit bitmaps (About's Sticky OS page), made
   from the brand's SVGs in `site/src/brand/assets/svg/` by `firmware/tools/gen_brand.py`

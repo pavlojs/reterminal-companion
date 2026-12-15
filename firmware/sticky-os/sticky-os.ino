@@ -6035,18 +6035,23 @@ static void render(bool full) {
 
 // ---------------------------------------------------------------- the boot screen
 
-// A start from off or a restart (not a wake from sleep) shows this while the
-// rest gets ready: Companion's mark and name (src/brand/companion.h), small
-// under them that it's built on Sticky OS, and "Starting..." on the line
-// Sticky OS's own boot screen used (431). In portrait the same block,
-// centred. No status bar: nothing in it is known yet.
-static void drawBoot() {
-  canvas->fillScreen(PAPER);
-  canvas->setTextColor(INK);
-  int top = (H - 480) / 2;  // 0 in landscape, 160 in portrait
+// Companion's mark and name (src/brand/companion.h), and small under them that
+// it's built on Sticky OS: the boot screen's block, and Turn off's. `top`: 0 in
+// landscape, 160 in portrait, so the same block sits centred either way.
+static void drawCompanionBlock(int top) {
   brandDraw(COMPANION_MARK_BOOT, (W - COMPANION_MARK_BOOT.w) / 2, top + 60);
   brandDraw(COMPANION_WORD_BOOT, (W - COMPANION_WORD_BOOT.w) / 2, top + 256);
   textCentre(W / 2, top + 352, &FreeSans12pt7b, T(S_BOOT_BASED_ON));
+}
+
+// A start from off or a restart (not a wake from sleep) shows this while the
+// rest gets ready: Companion's block, and "Starting..." on the line Sticky OS's
+// own boot screen used (431). No status bar: nothing in it is known yet.
+static void drawBoot() {
+  canvas->fillScreen(PAPER);
+  canvas->setTextColor(INK);
+  int top = (H - 480) / 2;
+  drawCompanionBlock(top);
   textCentre(W / 2, top + 431, &FreeSans12pt7b, T(S_BOOT_STARTING));
 }
 
@@ -6919,8 +6924,9 @@ static void okMenuClose() {
 }
 
 // Turned off: the card's /poweroff.jpg if there is one (filling the screen, as a
-// full-screen photo), or the logo and how to turn it on. Then a sleep that only OK
-// held for about 2 s ends: no refreshes, and UP and DOWN don't wake it.
+// full-screen photo), or Companion's block as the boot screen has it and how to
+// turn it on. Then a sleep that only OK held for about 2 s ends: no refreshes,
+// and UP and DOWN don't wake it.
 static void drawOffScreen() {
   canvas->fillScreen(PAPER);
   canvas->setTextColor(INK);
@@ -6935,8 +6941,7 @@ static void drawOffScreen() {
     }
   }
   int top = (H - 480) / 2;
-  brandDraw(BRAND_MARK_BOOT, (W - BRAND_MARK_BOOT.w) / 2, top + 75);
-  brandDraw(BRAND_WORD_BOOT, (W - BRAND_WORD_BOOT.w) / 2, top + 281);
+  drawCompanionBlock(top);
   String hint = fitted(&FreeSans12pt7b, T(S_OFF_HINT), W - 80);
   int x = (W - textW(&FreeSans12pt7b, hint.c_str()) + 30) / 2;
   powerGlyph(x - 20, top + 423, 10, 2);

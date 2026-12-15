@@ -479,7 +479,8 @@ Controls inside an app:
 - **Turn off:** the screen shows `poweroff.jpg` from the top of the microSD
   card if there is one (a baseline JPEG, filling the screen like a
   full-screen photo; 800 x 480, or 480 x 800 for a board held upright), or
-  the Sticky OS logo and *Off. Hold OK to turn on* (with *Screen when off*
+  Companion's mark and name with *based on Sticky OS*, and *Off. Hold OK
+  to turn on* (with *Screen when off*
   set to *As it was*, the screen stays as it was, with the moon). Turned off, the board
   doesn't refresh and UP and DOWN don't wake it: hold OK about 2 seconds
   (a tick says it's starting), and it comes back where it was. A shorter
