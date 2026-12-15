@@ -249,7 +249,10 @@ before and after. Big buffers and task stacks go in PSRAM, images go in flash
   checks, `tutor7_lessons.*` each lesson's plan, `tutor7_text.*` and `src/tutor/` the words (see
   [Tutor's languages](#tutors-languages)).
 - `src/sticky_drivers/`: Seeed's screen and touch drivers (MIT), kept close to Seeed's; what we changed is listed in their README.
-- `src/brand/brand.h`: the Sticky OS logo as 1-bit bitmaps (the boot screen, About), made
+- `src/brand/companion.h`: Companion's mark and name as 1-bit bitmaps (the boot screen,
+  About's first page), made from `firmware/tools/companion/mark.png` and GNU FreeFont's
+  FreeSans Bold by `firmware/tools/gen_companion.py` (Pillow); run it again when they change.
+- `src/brand/brand.h`: the Sticky OS logo as 1-bit bitmaps (About's Sticky OS page), made
   from the brand's SVGs in `site/src/brand/assets/svg/` by `firmware/tools/gen_brand.py`
   (Pillow and rsvg-convert); run it again when the brand changes.
 - `src/crossplay/`: the rules of Solitaire, Mines, Four in a Row and Chess from

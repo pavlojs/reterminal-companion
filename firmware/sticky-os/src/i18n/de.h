@@ -364,6 +364,7 @@
 {S_ABOUT_DEVICE, "Über dieses Gerät"},
 {S_ABOUT_DEVICE_HINT, "Firmware, Speicher, Akku, Sensoren, Netzwerk"},
 {S_BOOT_STARTING, "Startet..."},
+{S_BOOT_BASED_ON, "auf Basis von Sticky OS"},
 {S_ABOUT_INDEPENDENT, "Freie Open-Source-Firmware für das Seeed reTerminal Sticky. Nicht von Seeed Studio und nicht mit Seeed Studio verbunden."},
 {S_ABOUT_WEBSITE, "Website"},
 {S_ABOUT_SOURCE, "Quellcode"},

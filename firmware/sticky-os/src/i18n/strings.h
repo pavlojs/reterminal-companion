@@ -420,6 +420,7 @@ S(S_W_DELETE_SURE, "Delete for good")  // the button that deletes it
 S(S_ABOUT_DEVICE, "About this device")
 S(S_ABOUT_DEVICE_HINT, "Firmware, memory, battery, sensors, network")
 S(S_BOOT_STARTING, "Starting...")  // the boot screen, under the logo: 12pt, centred
+S(S_BOOT_BASED_ON, "based on Sticky OS")  // the boot screen, small under the name Companion: 12pt, centred
 S(S_ABOUT_INDEPENDENT, "Free, open-source firmware for the Seeed reTerminal Sticky. Not made by or affiliated with Seeed Studio.")  // About's first page, under the logo: 12pt, wraps (about 500 px in landscape)
 S(S_ABOUT_WEBSITE, "Website")  // About's first page: small labels over the addresses
 S(S_ABOUT_SOURCE, "Source code")

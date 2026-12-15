@@ -364,6 +364,7 @@
 {S_ABOUT_DEVICE, "Об устройстве"},
 {S_ABOUT_DEVICE_HINT, "Прошивка, память, батарея, датчики, сеть"},
 {S_BOOT_STARTING, "Запуск..."},
+{S_BOOT_BASED_ON, "на основе Sticky OS"},
 {S_ABOUT_INDEPENDENT, "Свободная прошивка с открытым кодом для Seeed reTerminal Sticky. Не создана Seeed Studio и не связана с ней."},
 {S_ABOUT_WEBSITE, "Сайт"},
 {S_ABOUT_SOURCE, "Исходный код"},

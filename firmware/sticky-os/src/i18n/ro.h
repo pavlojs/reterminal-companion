@@ -364,6 +364,7 @@
 {S_ABOUT_DEVICE, "Despre dispozitiv"},
 {S_ABOUT_DEVICE_HINT, "Firmware, memorie, baterie, senzori, rețea"},
 {S_BOOT_STARTING, "Pornire..."},
+{S_BOOT_BASED_ON, "bazat pe Sticky OS"},
 {S_ABOUT_INDEPENDENT, "Firmware liber, open-source, pentru Seeed reTerminal Sticky. Nu este făcut de Seeed Studio și nici afiliat cu aceasta."},
 {S_ABOUT_WEBSITE, "Site"},
 {S_ABOUT_SOURCE, "Cod sursă"},

@@ -364,6 +364,7 @@
 {S_ABOUT_DEVICE, "Bu cihaz hakkında"},
 {S_ABOUT_DEVICE_HINT, "Yazılım, bellek, pil, sensörler, ağ"},
 {S_BOOT_STARTING, "Başlıyor..."},
+{S_BOOT_BASED_ON, "Sticky OS tabanlı"},
 {S_ABOUT_INDEPENDENT, "Seeed reTerminal Sticky için özgür, açık kaynaklı yazılım. Seeed Studio tarafından yapılmadı, onunla bağlantılı değil."},
 {S_ABOUT_WEBSITE, "Web sitesi"},
 {S_ABOUT_SOURCE, "Kaynak kodu"},

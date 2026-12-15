@@ -142,6 +142,7 @@
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
 #include "src/brand/brand.h"
+#include "src/brand/companion.h"
 #include "src/sdapp/appstore.h"  // installed apps (sdapps.ino): here, so the prototypes Arduino makes can name its types
 struct SdPkg;
 
@@ -5953,16 +5954,17 @@ static void render(bool full) {
 // ---------------------------------------------------------------- the boot screen
 
 // A start from off or a restart (not a wake from sleep) shows this while the
-// rest gets ready: the Reading Lines mark, "Sticky OS" and "Starting...", as
-// the brand's boot screen (site/src/brand/assets/panel/boot-1bit-800x480.png:
-// the S's top at 75, the type's at 281, the line on 431). In portrait the
-// same block, centred. No status bar: nothing in it is known yet.
+// rest gets ready: Companion's mark and name (src/brand/companion.h), small
+// under them that it's built on Sticky OS, and "Starting..." on the line
+// Sticky OS's own boot screen used (431). In portrait the same block,
+// centred. No status bar: nothing in it is known yet.
 static void drawBoot() {
   canvas->fillScreen(PAPER);
   canvas->setTextColor(INK);
   int top = (H - 480) / 2;  // 0 in landscape, 160 in portrait
-  brandDraw(BRAND_MARK_BOOT, (W - BRAND_MARK_BOOT.w) / 2, top + 75);
-  brandDraw(BRAND_WORD_BOOT, (W - BRAND_WORD_BOOT.w) / 2, top + 281);
+  brandDraw(COMPANION_MARK_BOOT, (W - COMPANION_MARK_BOOT.w) / 2, top + 60);
+  brandDraw(COMPANION_WORD_BOOT, (W - COMPANION_WORD_BOOT.w) / 2, top + 256);
+  textCentre(W / 2, top + 352, &FreeSans12pt7b, T(S_BOOT_BASED_ON));
   textCentre(W / 2, top + 431, &FreeSans12pt7b, T(S_BOOT_STARTING));
 }
 

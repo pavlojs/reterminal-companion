@@ -237,10 +237,10 @@ decides.
 
 ## Home screen
 
-Turned on (or restarted), the board shows the Sticky OS logo and
-*Starting...* for a couple of seconds, then the home screen; waking from
-sleep goes straight back to where it was. The home screen is much like a
-simplified Android phone's:
+Turned on (or restarted), the board shows Companion's mark and name, *based
+on Sticky OS* and *Starting...* for a couple of seconds, then the home
+screen; waking from sleep goes straight back to where it was. The home
+screen is much like a simplified Android phone's:
 
 - **A widget** at the top: the time and date, the weather outside, and the
   next calendar event. Tap the time for Clock, the weather for Weather, the
