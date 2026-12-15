@@ -294,7 +294,8 @@ enum SettingsPage {
 };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
-// ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
+// ROW_BRAND: one of About's first two pages, each a page of its own: id 0
+// Companion's (drawAboutCompanion()), id 1 Sticky OS's (drawAboutSticky()).
 enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND };
 struct ListRow {
   int kind, id, icon;  // icon: -1 none, 0.. a settings picture, 100 + n app n's icon
@@ -2989,10 +2990,28 @@ static std::vector<std::pair<String, String>> aboutLines() {
   return out;
 }
 
+// What else Companion is built from, and whose: the part in the board's
+// language, then each project as it names itself, with its licence.
+static std::vector<std::pair<String, String>> aboutSources() {
+  return {{"Sticky OS", "Sticky OS contributors (MIT), " STICKY_SOURCE_URL_SHORT},
+          {T(S_SRC_DRIVERS), "Seeed Studio, limengdu: reterminal_sticky_handwriting_pad (MIT)"},
+          {T(S_SRC_GAME_RULES), "CrossPlay: Mario Ruiz, CrossPoint Reader organization (MIT)"},
+          {T(S_SRC_CHESS_PIECES), "celtic: Maurizio Monge (MIT)"},
+          {T(S_SRC_APP_LOADER), "elf_loader 2.1.0: Espressif (Apache-2.0)"},
+          {T(S_SRC_FONTS), "GNU FreeFont (GPL-3.0-or-later WITH Font-exception-2.0)"},
+          {T(S_SRC_GRAPHICS), "Adafruit GFX (BSD), Adafruit BusIO (MIT): Adafruit Industries"},
+          {T(S_SRC_MQTT), "PubSubClient: Nicholas O'Leary (MIT)"},
+          {T(S_SRC_PLATFORM), "Arduino core for ESP32 (LGPL-2.1-or-later), ESP-IDF (Apache-2.0): Espressif"},
+          {T(S_SRC_WEATHER), "Open-Meteo.com (CC BY 4.0)"},
+          {T(S_SRC_QUOTES), "ZenQuotes API, zenquotes.io"},
+          {T(S_SRC_TOWN), "ip-api.com"}};
+}
+
 static void dumpAbout() {
-  Serial.printf("about: %-14s %s\n", T(S_ABOUT_WEBSITE), SITE_URL);
-  Serial.printf("about: %-14s https://%s\n", T(S_ABOUT_SOURCE), SOURCE_URL_SHORT);
-  Serial.printf("about: %-14s https://www.%s\n", T(S_ABOUT_VIDEOS), VIDEOS_URL_SHORT);
+  Serial.printf("about: Companion %s, %s https://%s\n", updVersion(), T(S_ABOUT_SOURCE), SOURCE_URL_SHORT);
+  Serial.printf("about: Sticky OS: %s %s, %s https://%s, %s https://www.%s\n", T(S_ABOUT_WEBSITE), SITE_URL, T(S_ABOUT_SOURCE),
+                STICKY_SOURCE_URL_SHORT, T(S_ABOUT_VIDEOS), VIDEOS_URL_SHORT);
+  for (auto &src : aboutSources()) Serial.printf("about: %s: %s\n", src.first.c_str(), src.second.c_str());
   for (auto &line : aboutLines()) Serial.printf("about: %-14s %s\n", line.first.c_str(), line.second.c_str());
 }
 
@@ -3162,7 +3181,8 @@ static std::vector<int> listPages(const std::vector<ListRow> &rows) {
   return starts;
 }
 
-static void drawAboutHome(int top, int h);
+static void drawAboutCompanion(int top, int h);
+static void drawAboutSticky(int top, int h);
 
 static std::vector<ListRow> listShown;     // the rows of the page on screen, for taps
 static std::vector<std::pair<int, int>> listHit;  // their top and bottom on screen
@@ -3184,7 +3204,8 @@ static void drawList(const std::vector<ListRow> &rows) {
       text(LIST_LEFT, y + 34, &FreeSans9pt7b, r.title.c_str());  // printed twice: bolder
       text(LIST_LEFT + 1, y + 34, &FreeSans9pt7b, r.title.c_str());
     } else if (r.kind == ROW_BRAND) {
-      drawAboutHome(y, h);
+      if (r.id == 1) drawAboutSticky(y, h);
+      else drawAboutCompanion(y, h);
     } else if (r.kind == ROW_BACK) {
       thickLine(LIST_LEFT + 12, y + 20, LIST_LEFT + 2, y + 30, 3);
       thickLine(LIST_LEFT + 2, y + 30, LIST_LEFT + 12, y + 40, 3);
@@ -3911,18 +3932,49 @@ static void settingsTap(int y) {
 
 // ---- About
 
+// Companion's page, then Sticky OS's as its own About showed it, then what
+// else Companion is built from, then the board itself.
 static std::vector<ListRow> aboutRows() {
   std::vector<ListRow> rows;
-  rows.push_back({ROW_BRAND, -1, -1, "", "", false});
+  rows.push_back({ROW_BRAND, 0, -1, "", "", false});
+  rows.push_back({ROW_BRAND, 1, -1, "", "", false});
+  rows.push_back({ROW_HEADER, -1, -1, T(S_ABOUT_SOURCES), "", false});
+  for (auto &src : aboutSources()) rows.push_back({ROW_INFO, -1, -1, src.first, src.second, false});
+  rows.push_back({ROW_HEADER, -1, -1, T(S_SET_BOARD), "", false});
   for (auto &line : aboutLines()) rows.push_back({ROW_INFO, -1, -1, line.first, line.second, false});
   return rows;
 }
 
-// About's first page: the logo, what Sticky OS is (and that Seeed didn't
-// make it), and where it lives: the website (also as a QR code), the source
-// and the videos. In landscape the code is on the right; in portrait under
-// the addresses. The rest of About follows a page at a time.
-static void drawAboutHome(int top, int h) {
+// About's first page: Companion, what it is (and that neither Seeed nor
+// Sticky OS made it), its version and where its source lives, also as a QR
+// code: on the right in landscape, under the words in portrait.
+static void drawAboutCompanion(int top, int h) {
+  int x = LIST_LEFT + 4, qr = 220;  // the code's square, its quiet zone included
+  int qx = TALL ? (W - qr) / 2 : W - qr - 24, width = TALL ? W - 2 * x : qx - x - 16;
+  int y = top + 50;
+  text(x, y, &FreeSansBold24pt7b, "Companion");
+  y += 44;
+  for (const String &l : wrapped(&FreeSans12pt7b, T(S_ABOUT_COMPANION), width)) {
+    text(x, y, &FreeSans12pt7b, l.c_str());
+    y += 28;
+  }
+  const struct { StrId label; const char *what; } lines[] = {{S_ABOUT_VERSION, updVersion()}, {S_ABOUT_SOURCE, SOURCE_URL_SHORT}};
+  for (auto &line : lines) {
+    text(x, y + 12, &FreeSans9pt7b, T(line.label));
+    text(x, y + 40, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, line.what, width).c_str());
+    y += 58;
+  }
+  int qy = TALL ? y + 8 : top + 14;
+  if (qy + qr > top + h) return;  // no room: the address is there in words
+  drawQr(qx, qy, qr, SOURCE_URL);
+}
+
+// About's second page: Sticky OS, which Companion is built on, as its own
+// About showed it: the logo, what Sticky OS is (and that Seeed didn't make
+// it), and where it lives: the website (also as a QR code), the source and
+// the videos. In landscape the code is on the right; in portrait under the
+// addresses. The rest of About follows a page at a time.
+static void drawAboutSticky(int top, int h) {
   int x = LIST_LEFT + 4, qr = 240;  // the code's square, its quiet zone included
   int qx = TALL ? (W - qr) / 2 : W - qr - 24, width = TALL ? W - 2 * x : qx - x - 16;
   int y = top + 12;
@@ -3933,7 +3985,7 @@ static void drawAboutHome(int top, int h) {
     y += 28;
   }
   const struct { StrId label; const char *where; } homes[] = {
-      {S_ABOUT_WEBSITE, SITE_URL_SHORT}, {S_ABOUT_SOURCE, SOURCE_URL_SHORT}, {S_ABOUT_VIDEOS, VIDEOS_URL_SHORT}};
+      {S_ABOUT_WEBSITE, SITE_URL_SHORT}, {S_ABOUT_SOURCE, STICKY_SOURCE_URL_SHORT}, {S_ABOUT_VIDEOS, VIDEOS_URL_SHORT}};
   for (auto &home : homes) {
     text(x, y + 12, &FreeSans9pt7b, T(home.label));
     text(x, y + 40, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, home.where, width).c_str());
@@ -7490,7 +7542,7 @@ void setup() {
   Serial.printf("power: charger enable GPIO %d driven low, reads %d\n", PIN_BAT_CHG_EN,
                 gpio_get_level((gpio_num_t)PIN_BAT_CHG_EN));
   updBegin();  // which slot, and whether this firmware is new and on trial
-  Serial.printf("sticky: Sticky OS %s, %s, source https://%s\n", updVersion(), SITE_URL, SOURCE_URL_SHORT);
+  Serial.printf("sticky: Companion %s, built on Sticky OS (%s), source https://%s\n", updVersion(), SITE_URL, SOURCE_URL_SHORT);
   cfg::begin();
   cfgSeedFromBuild();  // the author's board: its values, once, from an optional git-ignored header
   netApplyTimezone();

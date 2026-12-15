@@ -424,6 +424,19 @@ S(S_ABOUT_INDEPENDENT, "Free, open-source firmware for the Seeed reTerminal Stic
 S(S_ABOUT_WEBSITE, "Website")  // About's first page: small labels over the addresses
 S(S_ABOUT_SOURCE, "Source code")
 S(S_ABOUT_VIDEOS, "Videos")
+S(S_ABOUT_COMPANION, "A companion firmware for the Seeed reTerminal Sticky, built on Sticky OS. Not made by or affiliated with Seeed Studio or the Sticky OS project.")  // About's first page, under the name: 12pt, wraps (about 500 px in landscape)
+S(S_ABOUT_SOURCES, "SOURCES AND LICENCES")  // About: a heading over what Companion is built from
+S(S_SRC_DRIVERS, "Screen and touch drivers")  // About, under SOURCES AND LICENCES: a part, then whose it is
+S(S_SRC_GAME_RULES, "Game rules")
+S(S_SRC_CHESS_PIECES, "Chess pieces")
+S(S_SRC_APP_LOADER, "Running installed apps")
+S(S_SRC_FONTS, "Fonts")
+S(S_SRC_GRAPHICS, "Graphics library")
+S(S_SRC_MQTT, "MQTT client")
+S(S_SRC_PLATFORM, "Platform")
+S(S_SRC_WEATHER, "Weather data")
+S(S_SRC_QUOTES, "Quotes")
+S(S_SRC_TOWN, "Town from the internet address")
 S(S_SET_LANGUAGE, "Language")  // Settings: the row and its page
 S(S_SET_LANGUAGE_HINT, "The board's words, dates and keyboard; the AI answers in it too")  // under the Language page title
 S(S_CONNECTING_TO, "Connecting to")  // bold 18pt, then the network's name

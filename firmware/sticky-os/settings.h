@@ -8,10 +8,13 @@
 #define SETUP_URL "https://stickyos.org/setup/"
 #define SETUP_URL_SHORT "stickyos.org/setup"  // the same, as printed on the screen
 
-// The project's homes, as the About app shows them (and its QR code, SITE_URL).
+// Companion's home, as About's first page shows it (and its QR code).
+#define SOURCE_URL "https://github.com/pavlojs/reterminal-companion"
+#define SOURCE_URL_SHORT "github.com/pavlojs/reterminal-companion"
+// Sticky OS's homes, as About's second page shows them (and its QR code, SITE_URL).
 #define SITE_URL "https://stickyos.org"
 #define SITE_URL_SHORT "stickyos.org"
-#define SOURCE_URL_SHORT "github.com/pavlojs/reterminal-companion"
+#define STICKY_SOURCE_URL_SHORT "github.com/Sticky-OS/sticky-os"
 #define VIDEOS_URL_SHORT "youtube.com/@stickyosapp"
 
 // The panel's SPI clock for an SSD1677, which is only written to. (The
