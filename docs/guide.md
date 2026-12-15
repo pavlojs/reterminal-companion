@@ -625,8 +625,49 @@ Away from home (`weather.away`), its weather is the town's.
 **The text from your address** is for anything you make yourself, such as
 an n8n flow or a script on a server of yours. The board asks with a plain
 GET and shows what comes back, up to 4 KB: plain text, or JSON whose
-`text` member is the text (`{"text": "..."}`), so n8n's *Respond to
-Webhook* works as it is. When it doesn't come, a line says why.
+`text` member is the text (`{"text": "..."}`), which is how an n8n flow
+answers (see below). When it doesn't come, a line says why.
+
+### Setting it up
+
+1. **Its hour.** On the board, *Settings → Today*: *Comes up by itself*
+   and *Hour*. The setup app has the same under *Advanced → Today*.
+2. **The AI's sentence.** It needs the AI that Notes uses: the OpenAI key,
+   and `openai.base_url` for OpenRouter. Then turn on *A sentence from the
+   AI* in *Settings → Today*. The model in `notes.ai_model` writes it, in the
+   board's language.
+3. **The text from your address.** Put the address in the setup app's
+   *Text from your own address* (under *Advanced → Today*) and choose *Save
+   and restart*. The address has to answer a plain GET within 10 seconds,
+   with up to 4 KB: plain text, or JSON with a `text` member. A few ways to
+   make one:
+   - **A file on your network.** Any small web server that serves a text
+     file, which a script of yours rewrites each night:
+     `http://192.168.1.20:8080/today.txt`.
+   - **An n8n flow.** A *Webhook* node with *HTTP Method* `GET`, the random
+     *Path* it suggests, *Respond*: *When Last Node Finishes* and *Response
+     Data*: *First Entry JSON*; then an *Edit Fields (Set)* node with one
+     field, `text`, holding the words or an expression that makes them.
+     Publish the workflow (in older n8n, make it *Active*) and give the
+     board its *Production URL*. Answer in JSON like this rather than with
+     *Respond to Webhook* set to *Text*: n8n sends text as HTML, and from
+     n8n 1.103.0 it wraps HTML replies in an `<iframe>`.
+   - **A text that takes longer**, such as an AI summary of the night: make
+     it beforehand, on a schedule, and let the address only hand it out. In
+     n8n, a data table with a `text` column; a *Schedule Trigger* at 6:30
+     makes the text and keeps it in one row (the *Data Table* node, *Upsert*);
+     the Webhook's flow reads that row (*Get*) and answers with it, as above:
+     its `text` is what Today shows.
+
+   To keep others out: n8n's random path is hard to guess, and the board
+   keeps the address as secret as a key. The Webhook's *IP(s) Allowlist*
+   can name the board's address. With the Webhook's *Basic auth*, the user
+   and password go in the address, letters and digits only:
+   `https://user:password@n8n.example.com/webhook/...`.
+
+   Ideas for the text: an overnight summary of your repositories (pull
+   requests waiting, failed runs), the bins to put out, the next train from
+   your stop, a list you keep elsewhere.
 
 ## The page in a browser
 
