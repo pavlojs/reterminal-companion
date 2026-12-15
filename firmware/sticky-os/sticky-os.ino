@@ -1529,6 +1529,17 @@ static void placeDots(int x, int cy, bool homeShown) {
     else canvas->drawCircle(x + 16 * i, cy, 5, INK);
 }
 
+// Open-Meteo's credit beside its data, as its licence asks (CC BY 4.0,
+// open-meteo.com/en/licence): its name, small, within `width` from x;
+// `right`: against the right end of that room. About names the licence.
+static void weatherCredit(int x, int y, int width, bool right) {
+  const GFXfont *f = &FreeSans9pt7b;
+  const char *credit = "Open-Meteo.com";
+  if (textW(f, credit) > width) return;
+  if (right) textRight(x + width, y, f, credit);
+  else text(x, y, f, credit);
+}
+
 static void drawWeather() {
   char line[64];
   if (!weatherConfigured()) return drawSetupHint(T(S_WEATHER_SETUP_TITLE), T(S_WEATHER_SETUP));
@@ -1563,6 +1574,9 @@ static void drawWeather() {
   int y = BODY_Y + 206;
   snprintf(line, sizeof line, T(S_WEATHER_LINE), w.humidity, w.wind);
   text(TALL ? 30 : textX, TALL ? (y += 24) : y, &FreeSans12pt7b, line);
+  // Open-Meteo's credit: beside the humidity in landscape, opposite the hint in portrait.
+  if (TALL) weatherCredit(30, BODY_Y + 26, W - 60 - textW(&FreeSans9pt7b, T(S_WEATHER_TAP_DAY)) - 20, false);
+  else weatherCredit(textX + textW(&FreeSans12pt7b, line) + 24, y, W - 30 - (textX + textW(&FreeSans12pt7b, line) + 24), true);
   char indoors[64] = "";
   if (now.climate) {
     char number[12];
@@ -5137,7 +5151,9 @@ static void hourlyList(const HourlyDay &d) {
   }
   snprintf(v, sizeof v, "%d / %d", hourlyPage + 1, pages);
   String foot = String(v) + "   " + T(hourlyPage + 1 < pages ? S_HOURS_LATER : S_HOURS_EARLIER);
-  textCentre(W / 2, H - 14, &FreeSans9pt7b, foot.c_str());
+  text(20, H - 14, &FreeSans9pt7b, foot.c_str());  // the page on the left, Open-Meteo's credit on the right
+  int footEnd = 20 + textW(&FreeSans9pt7b, foot.c_str()) + 24;
+  weatherCredit(footEnd, H - 14, W - 20 - footEnd, true);
 }
 
 static void drawHourly() {
@@ -5152,7 +5168,7 @@ static void drawHourly() {
     return;
   }
   if (TALL) hourlyList(*d);
-  else hourlyChart(*d);
+  else hourlyChart(*d), weatherCredit(W / 2, H - 10, W / 2 - 20, true);
   if (!demoMode && hourlyError.length()) {  // a refresh failed: the hours shown are older
     String why = TF(S_CAL_NOT_UPDATED, hourlyError.c_str());
     textCentre(W / 2, BODY_Y + HOURLY_HEAD_H + hourlyHiLoH() + 14, &FreeSans9pt7b, fitted(&FreeSans9pt7b, why, W - 40).c_str());

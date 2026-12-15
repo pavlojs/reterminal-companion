@@ -518,6 +518,7 @@ static int briefWeather(int x, int y, int w) {
   text(x, y, f, T(S_BRIEF_NOW));
   int end = tempText(canvas->getCursorX() + 8, y, f, round(shownTemp(weather.temp)), 0, tempUnit());
   if (weatherPlace()[0] && end + 20 < x + w) text(end, y, f, fitted(f, String(", ") + weatherPlace(), x + w - end).c_str());
+  weatherCredit(x, y += 24, w, false);  // Open-Meteo's credit, as its licence asks
   return y + 14;
 }
 
