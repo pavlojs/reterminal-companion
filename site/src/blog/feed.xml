@@ -5,8 +5,24 @@
   <link href="https://stickyos.org/blog/feed.xml" rel="self"/>
   <link href="https://stickyos.org/blog/"/>
   <id>https://stickyos.org/blog/</id>
-  <updated>2026-12-11T16:00:00Z</updated>
+  <updated>2026-12-15T12:00:00Z</updated>
   <author><name>Sticky OS</name></author>
+  <entry>
+    <title>Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway</title>
+    <link href="https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/"/>
+    <id>https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/</id>
+    <published>2026-12-15T12:00:00Z</published>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <summary>One scan and your guests are on the WiFi: no password to spell out. Six more QR cards hold a house manual, a menu, a review link or a note. Made on the board, offline, and still on screen while it sleeps.</summary>
+  </entry>
+  <entry>
+    <title>Sticky OS 1.18: hold OK for a menu that turns the board off, and choose what the buttons do</title>
+    <link href="https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/"/>
+    <id>https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/</id>
+    <published>2026-12-14T20:00:00Z</published>
+    <updated>2026-12-14T20:00:00Z</updated>
+    <summary>Hold OK for a menu: Turn off, Sleep, Voice note, Home. Turned off, the board shows the logo or your own picture, and only a long OK press turns it on again. Settings → Buttons sets what holding OK, the menu and UP + DOWN do.</summary>
+  </entry>
   <entry>
     <title>Sticky OS 1.16: a screen lock with a PIN, for a board left on show</title>
     <link href="https://stickyos.org/blog/sticky-os-1-16-screen-lock-pin-reterminal-sticky/"/>

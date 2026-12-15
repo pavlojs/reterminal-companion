@@ -77,6 +77,39 @@ picture, so twice as long) takes 18 to 20 s (6 to 7 KB/s:
 about 23 writes of 180 bytes, each waiting for its answer; it is slower,
 and the setup app says so.
 
+**Files on the microSD card (`info.files.v` 1).** `info.files` has `chunk`
+(3072), `page` (40) and `card` (whether a card is in the slot). A board
+without it has no file ops. Paths are from the card's top (`/books/Hesse`);
+the board makes them its own first: `.` and `..` are refused, as are the
+characters FAT can't hold (`\ : * ? " < > |`, control characters) and a name
+ending with a dot or a space; at most 240 bytes. Names match whatever their
+case, as on any FAT card. `.sticky`, `apps` and `System Volume Information`
+at the top, any case, and everything in them are locked: listed (`locked`)
+and readable, never changed. No card: `No microSD card in the board.`
+
+| Op | Request | Answer |
+|---|---|---|
+| `file_list` | `path`, `offset` (0) | `path`, `offset`, `total` (the folder's entries), `entries`: up to 40 of them from `offset`, folders first, then by name, each {`name`, `dir`, `size` (files), `mtime` (unix time, as the card has it), `locked`}; `locked` (the folder itself); `card`: {`total`, `free`} bytes |
+| `file_stat` | `path` | `exists`, `entry` |
+| `file_mkdir` | `path` | the folder it goes in must be there |
+| `file_delete` | `path` | a file, or an empty folder: `card` |
+| `file_begin` | `path`, `size`, `sha256` (hex, of the whole file), `replace` (false) | `chunk`, `next`: where to go on from. The folders of `path` are made. A file of that name and no `replace`: refused with `exists`: true |
+| `file_chunk` | `offset`, `data` (base64 of at most `chunk` bytes), `crc` (CRC-32 of the bytes, 8 hex digits; optional) | `next`. A wrong offset, a `data` that isn't base64 or a `crc` that differs is refused with `next`, so the sender sends it again |
+| `file_end` | | checks the size and the SHA-256, then puts the file in place (replacing the old one): `path`, `entry`, `card` |
+| `file_abort` | | drops the upload and its part: `aborted` |
+| `file_read` | `path`, `offset`, `len` (at most `chunk`) | `size` (the file's), `data`: base64 |
+
+One upload at a time. Its bytes go to `<path>.part`, and the board keeps
+what it is (path, size, SHA-256) in `.sticky/upload`, so a `file_begin` for
+the same file after a pulled cable or a restart answers `next` at the bytes
+already on the card and the sender goes on from there (the board reads the
+part once to pick up its SHA-256). A `file_begin` for another file deletes
+the part of the one before. An upload with no chunk for 30 s lets go of its
+file but keeps the part: a `file_chunk` then gets `no upload on: start with
+file_begin`, and a new `file_begin` goes on. A part whose SHA-256 differs at
+`file_end` is deleted. `file_begin` leaves 64 KB of the card free. `file_list`,
+`file_stat` and `file_read` also answer a gated link; the others don't.
+
 ## Messages for an installed app
 
 With `info.apps.api` 3 or more, a computer can send an installed app text, and

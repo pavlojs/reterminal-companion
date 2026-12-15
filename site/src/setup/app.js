@@ -47,7 +47,8 @@ export const FRAME_SMALL = 20;    // 1 header + 19 payload
 
 // Per-op response timeouts (ms). The device answers a scan or a test join
 // only when it's done.
-export const TIMEOUTS = { default: 8000, wifi_scan: 20000, wifi_test: 35000, commit: 10000, factory_reset: 10000 };
+// file_list: a big card's free space is counted once, at its first listing, which can take a while.
+export const TIMEOUTS = { default: 8000, wifi_scan: 20000, wifi_test: 35000, commit: 10000, factory_reset: 10000, file_list: 30000, file_delete: 15000 };
 
 // ------------------------------------------------------------------ framing
 
@@ -1129,6 +1130,139 @@ export async function uploadPhoto(client, bytes, { onProgress = () => {}, signal
   }
 }
 
+// ----------------------------------------------------------------- files
+// The microSD card's files (info.files, the file_* ops; docs/protocol.md):
+// list a folder, make one, delete a file or an empty folder, download, and
+// upload. An upload goes to <path>.part on the card and replaces the file only
+// once the board has checked its size and SHA-256. The board remembers the
+// file it was taking, so sending the same file again after a pulled cable or
+// a restart goes on from the bytes already on the card.
+export const FILE_CHUNK = 3072;
+export const FILE_MAX = 256 * 1048576;   // the most this page sends: about 11 hours over the cable
+// The board's own folders at the card's top: listed, never changed from here.
+export const FILE_LOCKED = ['.sticky', 'apps', 'System Volume Information'];
+// Books the Books app reads (most of the firmware's bookFormatOfName: not .md or .xhtml, which are as often
+// notes as books), and photos the Photos app does (JPEG).
+export const BOOK_EXT = /\.(epub|mobi|azw3?|prc|fb2|pdf|txt|html?)$/i;
+export const PHOTO_EXT = /\.jpe?g$/i;
+
+// CRC-32 (zlib's) of a chunk, as 8 hex digits: the board refuses a chunk that lost bytes on the way.
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+export function crc32Hex(bytes) { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8); return ((c ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, '0'); }
+
+export function joinPath(dir, name) { return (dir === '/' ? '' : dir) + '/' + name; }
+export function parentPath(p) { const i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); }
+// "/books/Hesse" -> [['Card', '/'], ['books', '/books'], ['Hesse', '/books/Hesse']]
+export function pathCrumbs(p) {
+  const out = [['Card', '/']];
+  let at = '';
+  for (const part of p.split('/').filter(Boolean)) { at += '/' + part; out.push([part, at]); }
+  return out;
+}
+export function lockedPath(p) {
+  const top = (p.split('/').filter(Boolean)[0] || '').toLowerCase();
+  return FILE_LOCKED.some((n) => n.toLowerCase() === top);
+}
+// A name the card can hold (as the board's cardfiles::path checks it), or why not.
+export function badName(name) {
+  if (!name || !name.trim()) return 'Give it a name.';
+  if (name === '.' || name === '..') return 'That name is taken by the card itself.';
+  if (/[\\/:*?"<>|\x00-\x1f\x7f]/.test(name)) return 'A name can’t hold \\ / : * ? " < > |.';
+  if (/[. ]$/.test(name)) return 'A name can’t end with a dot or a space.';
+  if (new TextEncoder().encode(name).length > 200) return 'That name is too long.';
+  return null;
+}
+
+// Where a file dropped while `open` is the open folder goes: books where the Books app reads them,
+// JPEGs where the Photos app does, anything else into the open folder. dirs: the folders the board
+// reads, as found on the card ({ books: '/books' or '/ebooks' or null, photos: '/photos' or null }).
+// With no such folder the app reads the card's top, so that's where they go.
+export function fileDestination(name, open, dirs = {}) {
+  const inside = (dir, depth) => {
+    if (open === dir) return true;
+    if (dir === '/' || !open.startsWith(dir + '/')) return false;
+    return open.slice(dir.length + 1).split('/').length <= depth;
+  };
+  if (BOOK_EXT.test(name)) { const d = dirs.books || '/'; return d !== '/' && inside(d, 2) ? open : d; }   // Books reads two folders down
+  if (PHOTO_EXT.test(name)) { const d = dirs.photos || '/'; return open === d ? open : d; }                 // Photos reads its folder only
+  return open;
+}
+
+// The folders the Books and the Photos apps read, as the board would find them (any case).
+export async function readerDirs(client) {
+  const dir = async (p) => { try { const r = await client.request('file_stat', { path: p }, { quiet: true }); return r.exists && r.entry?.dir ? p : null; } catch { return null; } };
+  return { books: (await dir('/books')) || (await dir('/ebooks')), photos: await dir('/photos') };
+}
+
+// Sends one file to the card: file_begin, file_chunk until it's all there,
+// file_end. A chunk whose answer was lost is sent again; the board says where
+// it is ("next"). If the board let go of the upload (a restart, a pause), it
+// begins again, going on from the part on the card. signal.aborted sends
+// file_abort, which drops the part. Any other failure leaves the part for the
+// next try. A file of that name: refused with err.exists, unless replace.
+export async function uploadCardFile(client, path, bytes, { onProgress = () => {}, signal, chunk = FILE_CHUNK, replace = false, retries = 3, sha256 } = {}) {
+  const sha = sha256 || await sha256Hex(bytes);
+  const begin = async () => {
+    try { return await client.request('file_begin', { path, size: bytes.length, sha256: sha, replace }, { timeout: 60000 }); }
+    catch (e) { if (e.response?.exists) e.exists = true; throw e; }
+  };
+  let b = await begin();
+  const per = Math.max(256, Math.min(chunk, b.chunk || chunk));
+  let at = b.next || 0, again = 0;
+  onProgress(at, bytes.length, at);
+  try {
+    for (;;) {
+      while (at < bytes.length) {
+        if (signal?.aborted) throw Object.assign(new Error('Upload stopped.'), { name: 'AbortError' });
+        const part = bytes.subarray(at, at + per);
+        let r, tries = 0;
+        for (;;) {
+          try { r = await client.request('file_chunk', { offset: at, data: toBase64(part), crc: crc32Hex(part) }, { quiet: true, timeout: 10000 }); break; }
+          catch (e) {
+            const next = e.response?.next;
+            if (Number.isInteger(next) && next !== at && next <= bytes.length) { r = { next }; break; }
+            if (e.response && /^no upload on/.test(e.message) && again++ < retries) { r = { next: (await begin()).next }; break; }   // the board let go of it: go on from its part
+            // No answer, or refused where the board is (a line garbled on the way): send it again, a few times.
+            if (++tries > retries || (e.response && next !== at)) throw e;
+          }
+        }
+        at = Number.isInteger(r.next) ? r.next : at + part.length;
+        onProgress(at, bytes.length);
+      }
+      try { return await client.request('file_end', {}, { timeout: 30000 }); }
+      catch (e) {
+        if (e.response && /^no upload on/.test(e.message) && again++ < retries) { at = (await begin()).next; continue; }
+        throw e;
+      }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') { try { await client.request('file_abort', {}, { timeout: 4000 }); } catch { /* the link is gone: the part stays, to go on from */ } }
+    throw e;
+  }
+}
+
+// Reads a file from the card, a chunk at a time: its bytes.
+export async function downloadCardFile(client, path, { onProgress = () => {}, signal, chunk = FILE_CHUNK, retries = 3 } = {}) {
+  const parts = [];
+  let at = 0, size = null;
+  while (size == null || at < size) {
+    if (signal?.aborted) throw Object.assign(new Error('Download stopped.'), { name: 'AbortError' });
+    let r, tries = 0;
+    for (;;) {
+      try { r = await client.request('file_read', { path, offset: at, len: chunk }, { quiet: true, timeout: 10000 }); break; }
+      catch (e) { if (++tries > retries || e.response) throw e; }
+    }
+    size = r.size;
+    const data = fromBase64(r.data || '');
+    if (!data.length && at < size) throw new Error('The board sent nothing: the file may have changed.');
+    parts.push(data); at += data.length;
+    onProgress(at, size);
+  }
+  const out = new Uint8Array(at);
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
 // ------------------------------------------------------------------ apps
 // Optional apps: the store's catalog (../apps/catalog.json, made by
 // the apps repo's release job) lists signed packages; this page fetches one
@@ -1351,6 +1485,8 @@ const ICONS = {
   a_bus: '<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M5 11h14M8 20v-3M16 20v-3"/>',
   a_qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2M18 18h2v2M14 20h2"/>',
   a_app: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
 };
 // What each built-in app is, in its row in Apps.
 const APP_BLURBS = {
@@ -1409,6 +1545,7 @@ class App {
     this.ph = { list: null, storage: null, thumbs: new Map(), queue: [], editor: null, loading: false, uploading: null, armed: null };
     this.ap = { catalog: null, board: null, card: true, loading: false, busy: null, sent: 0, total: 0, error: null, armed: null };
     this.home = { list: null, loading: false, error: null, menu: null };  // the home screen's apps (home_list), for Apps
+    this.fs = { path: '/', entries: null, total: 0, card: null, dirs: null, loading: false, error: null, armed: null, queue: [], running: false, ctl: null };  // the card's files
   }
 
   async start() {
@@ -1614,6 +1751,10 @@ class App {
     this.edits.clear(); this.errors.clear(); this.scan = null; this.qrDraft = null;
     this.home = { list: null, loading: false, error: null, menu: null };
     if (this.ph.boardId !== this.info?.id) { this.ph.list = null; this.ph.thumbs.clear(); this.ph.boardId = this.info?.id; }
+    // The card's files are listed afresh (it may have been swapped); the queue stays for the same board, to go on.
+    Object.assign(this.fs, { entries: null, total: 0, card: null, dirs: null, error: null, armed: null });
+    if (this.fs.boardId !== this.info?.id) Object.assign(this.fs, { path: '/', queue: [], boardId: this.info?.id });
+    for (const q of this.fs.queue) if (q.state === 'run' || q.state === 'wait') { q.state = 'fail'; q.error = 'The link to the board was lost.'; }
     this.resetWifi();
     this.setStatus();
     $('#layout').classList.remove('solo');
@@ -1651,7 +1792,8 @@ class App {
       h('ul', link('overview', 'Overview'), ...at('board').map((g) => link(g.id, g.title, this.editsIn(g)))),
       h('p.nav-label', 'Apps'),
       h('ul', link('apps', 'On this board', appEdits + (this.ph.queue.length || 0)),
-        this.info?.apps ? link('store', 'Get more apps') : null),
+        this.info?.apps ? link('store', 'Get more apps') : null,
+        this.info?.files ? link('files', 'Files', this.fs.queue.filter((q) => q.state === 'wait' || q.state === 'run').length) : null),
       h('p.nav-label', 'Advanced'),
       h('ul', ...at('advanced').map((g) => link(g.id, g.title, this.editsIn(g))), link('reset', 'Factory reset', 0, 'danger')));
     this.renderSavebar();
@@ -1678,6 +1820,7 @@ class App {
     else if (id === 'photos' && this.info?.photos) view = this.appBack(this.photosView(), 'photos');
     else if (id === 'apps') view = this.homeAppsView();
     else if (id === 'store' && this.info?.apps) view = this.appsView();
+    else if (id === 'files' && this.info?.files) view = this.filesView();
     else {
       const g = this.groups().find((x) => x.id === id);
       if (!g) return this.show('overview', { focus });
@@ -2875,6 +3018,274 @@ class App {
     window.removeEventListener('beforeunload', leave);
   }
 
+  // ------------------------------------------------------------- files
+  // The microSD card's files: a folder at a time, with its path as links up;
+  // new folder, delete (a file or an empty folder), download; files dropped
+  // or picked are sent one after the other (the queue), each checked by the
+  // board. Books and JPEGs go where the board's apps read them.
+  filesView() {
+    const fs = this.fs, fi = this.info.files;
+    if (!fs.entries && !fs.loading && !fs.error) queueMicrotask(() => this.loadFiles());
+    const lockedHere = lockedPath(fs.path);
+    const pick = h('input#fs-files.sr-only', { type: 'file', multiple: true, disabled: lockedHere || !!fs.error,
+      onchange: (e) => { this.addCardFiles([...e.target.files]); e.target.value = ''; } });
+    const crumbs = pathCrumbs(fs.path);
+    const head = h('div.fs-top',
+      h('nav.fs-crumbs', { 'aria-label': 'Folder' }, ...crumbs.flatMap(([name, p], i) => [
+        i ? h('span.fs-sep', { 'aria-hidden': 'true' }, '/') : null,
+        i === crumbs.length - 1 ? h('b', { 'aria-current': 'location' }, name) : h('button.btn.link.small', { onclick: () => this.openFolder(p) }, name)])),
+      h('div.fs-buttons',
+        h('button.btn.small', { disabled: lockedHere || !!fs.error, onclick: () => this.newFolderDialog() }, 'New folder'),
+        h('label.btn.small.primary', { for: 'fs-files', class: lockedHere || fs.error ? 'disabled' : null }, 'Upload files')));
+    const card = fs.card;
+    const room = card?.total ? h('div.fs-room',
+      h('span.small', h('b', `${fmtBytes(card.free)} free`), ` of ${fmtBytes(card.total)}`),
+      h('div.meter', { role: 'img', 'aria-label': `The card: ${fmtBytes(card.free)} free of ${fmtBytes(card.total)}` },
+        h('i', { style: `width:${Math.min(100, Math.round((card.total - card.free) / card.total * 100))}%` }))) : null;
+    let body;
+    if (fs.error) body = h('div.notice.error', { role: 'alert' }, h('p', fs.error), h('button.btn.small', { onclick: () => this.loadFiles() }, 'Try again'));
+    else if (!fs.entries) body = h('p.muted', h('span.spinner.inline', { 'aria-hidden': 'true' }), ' Asking the board what’s on the card…');
+    else body = this.filesTable();
+    const dirs = fs.dirs || {};
+    const where = (d) => (d === '/' ? 'the card’s top' : d);
+    const drop = lockedHere || fs.error ? null : h('label.fs-drop', { for: 'fs-files' }, icon('up'),
+      h('span', h('b', 'Drop files here to send them to the board'), h('span.muted', ' or choose them')),
+      h('span.small', `Books (EPUB, MOBI, AZW3, FB2, PDF, TXT, HTML) go to ${where(dirs.books || '/')}, where Books reads them. Photos (JPEG) go to ${where(dirs.photos || '/')}, for Photos.`),
+      h('span.small.muted', `Anything else goes to the folder open here, ${crumbs.map((c) => c[0]).join(' / ')}.`));
+    if (drop) {
+      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); this.addCardFiles([...e.dataTransfer.files]); });
+    }
+    return h('div.card.files',
+      h('div.card-head', h('h2', 'Files on the card'), room),
+      h('p.blurb', 'The microSD card in the board. Books and photos you send go where the board looks for them.'),
+      fi.card === false && !fs.entries ? null : head,
+      lockedHere ? h('p.notice', h('b', 'The board’s own folder. '), 'You can look and download here, not change anything.') : null,
+      body, pick, drop, this.filesQueue(),
+      h('p.muted.small.fs-foot', 'Locked: .sticky (the board’s own book files and the upload it is taking), apps (installed apps: see On this board) and System Volume Information. Uploads go into a .part file first and become the file once the board has checked every byte (SHA-256); one cut short goes on where it stopped when you send it again.'));
+  }
+
+  filesTable() {
+    const fs = this.fs;
+    const rows = [];
+    if (fs.path !== '/') rows.push(h('tr.fs-up', h('td', icon('up')), h('td', { colspan: 4 }, h('button.btn.link', { onclick: () => this.openFolder(parentPath(fs.path)) }, `Up to ${pathCrumbs(parentPath(fs.path)).at(-1)[0]}`))));
+    for (const e of fs.entries) rows.push(this.fileRow(e));
+    const more = fs.entries.length < fs.total;
+    return h('div.fs-wrap',
+      h('table.fs-table',
+        h('thead', h('tr', h('th', h('span.sr-only', 'Kind')), h('th', 'Name'), h('th.num', 'Size'), h('th', 'Changed'), h('th', h('span.sr-only', 'Actions')))),
+        h('tbody', ...rows)),
+      !fs.entries.length ? h('p.muted', fs.path === '/' ? 'The card is empty.' : 'This folder is empty.') : null,
+      more ? h('div.row', h('button.btn.small', { disabled: fs.loading, onclick: () => this.loadFiles({ more: true }) }, `Show more (${fs.total - fs.entries.length} left)`)) : null);
+  }
+
+  fileRow(e) {
+    const fs = this.fs, p = joinPath(fs.path, e.name), armed = fs.armed === p;
+    const busy = fs.queue.some((q) => q.state === 'run' && (q.path === p || q.dest === p));
+    const ext = !e.dir && /\.([a-z0-9]{1,5})$/i.exec(e.name)?.[1];
+    const name = e.dir ? h('button.btn.link.fs-name', { onclick: () => this.openFolder(p) }, e.name) : h('span.fs-name', e.name);
+    const acts = [];
+    if (!e.dir) acts.push(h('button.btn.small', { disabled: busy, 'aria-label': `Download ${e.name}`, onclick: () => this.downloadFile(p, e) }, 'Download'));
+    if (!e.locked) acts.push(h('button.btn.small', { id: `fs-del-${encodeURIComponent(p)}`, class: armed ? 'danger-fill' : 'danger', disabled: busy,
+      'aria-label': armed ? `Really delete ${e.name}` : `Delete ${e.name}`,
+      onclick: () => (armed ? this.deleteFile(p, e) : this.armFileDelete(p)) }, armed ? (e.dir ? 'Delete folder' : 'Delete it') : 'Delete'));
+    return h('tr', { class: e.dir ? 'dir' : null },
+      h('td', icon(e.dir ? 'folder' : 'file')),
+      h('td', name, ext ? h('span.fs-ext', ext.toUpperCase()) : null, e.locked && (fs.path === '/' || !lockedPath(fs.path)) ? h('span.tag.secret', icon('lock'), 'locked') : null),
+      h('td.num', e.dir ? '' : fileSize(e.size)),
+      h('td.muted', fileWhen(e.mtime)),
+      h('td.fs-acts', ...acts));
+  }
+
+  armFileDelete(p) {
+    this.fs.armed = p; this.rerender();
+    clearTimeout(this.fs.armTimer);
+    this.fs.armTimer = setTimeout(() => { if (this.fs.armed === p) { this.fs.armed = null; if (this.section === 'files') this.rerender(); } }, 4000);
+  }
+
+  openFolder(p) {
+    const fs = this.fs;
+    fs.path = p; fs.entries = null; fs.total = 0; fs.error = null; fs.armed = null;
+    this.rerender();
+  }
+
+  async loadFiles({ more = false } = {}) {
+    const fs = this.fs;
+    if (fs.loading || !this.connected) return;
+    fs.loading = true; fs.error = null;
+    const path = fs.path;
+    try {
+      const r = await this.client.request('file_list', { path, offset: more ? fs.entries.length : 0 });
+      if (r.card) fs.card = r.card;
+      if (fs.path === path) {   // else another folder was opened meanwhile: the redraw below asks for it
+        fs.entries = more ? [...(fs.entries || []), ...(r.entries || [])] : (r.entries || []);
+        fs.total = r.total ?? fs.entries.length;
+      }
+      if (!fs.dirs) fs.dirs = await readerDirs(this.client);
+    } catch (e) {
+      if (fs.path === path) fs.error = friendlyError(e, this.transport?.kind);
+    } finally { fs.loading = false; }
+    if (this.section === 'files') this.rerender();
+  }
+
+  newFolderDialog() {
+    const inp = h('input#fs-new', { type: 'text', autocomplete: 'off', maxlength: 120, placeholder: 'Folder name' });
+    const result = h('div', { 'aria-live': 'polite' });
+    const make = async () => {
+      const name = inp.value.trim(), why = badName(name);
+      if (why) return result.replaceChildren(h('p.error', why));
+      try {
+        await this.client.request('file_mkdir', { path: joinPath(this.fs.path, name) });
+        this.closeModal();
+        this.toast(`Made the folder ${name}.`, 'ok');
+        this.fs.entries = null; this.loadFiles();
+      } catch (e) { result.replaceChildren(h('p.error', friendlyError(e, this.transport?.kind))); }
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
+    this.modal(h('div', h('h2', 'New folder'),
+      h('label.label', { for: 'fs-new' }, `In ${pathCrumbs(this.fs.path).map((c) => c[0]).join(' / ')}`), inp, result,
+      h('div.row.end', h('button.btn.quiet', { onclick: () => this.closeModal() }, 'Cancel'), h('button.btn.primary', { onclick: make }, 'Make it'))));
+    queueMicrotask(() => inp.focus());
+  }
+
+  async deleteFile(p, e) {
+    this.fs.armed = null;
+    try {
+      const r = await this.client.request('file_delete', { path: p });
+      if (r.card) this.fs.card = r.card;
+      this.fs.entries = this.fs.entries.filter((x) => x !== e); this.fs.total--;
+      this.toast(`Deleted ${e.name}.`, 'ok');
+    } catch (err) { this.toast(`Couldn’t delete ${e.name}: ` + friendlyError(err, this.transport?.kind), 'error'); }
+    this.rerender();
+  }
+
+  // ---- the queue: uploads and downloads, one at a time
+  addCardFiles(files) {
+    const fs = this.fs, dirs = fs.dirs || {};
+    for (const file of files) {
+      if (file.size > FILE_MAX) { this.toast(`${file.name} is too large to send this way (${fmtBytes(file.size)}): copy it with a card reader.`, 'error'); continue; }
+      const why = badName(file.name);
+      if (why) { this.toast(`Can’t send ${file.name}: ${why}`, 'error'); continue; }
+      const dest = fileDestination(file.name, fs.path, dirs);
+      fs.queue.push({ kind: 'up', file, name: file.name, dest, path: joinPath(dest, file.name), size: file.size, at: 0, state: 'wait' });
+    }
+    this.renderNav(); this.rerender();
+    this.runQueue();
+  }
+
+  downloadFile(p, e) {
+    this.fs.queue.push({ kind: 'down', name: e.name, path: p, dest: parentPath(p), size: e.size || 0, at: 0, state: 'wait' });
+    this.rerender();
+    this.runQueue();
+  }
+
+  async runQueue() {
+    const fs = this.fs;
+    if (fs.running) return;
+    fs.running = true;
+    const leave = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', leave);
+    try {
+      for (let q; (q = fs.queue.find((x) => x.state === 'wait')) && this.connected;) {
+        q.state = 'run'; q.t0 = Date.now(); q.from = q.at = 0;
+        fs.ctl = new AbortController();
+        this.paintQueue();
+        try {
+          if (q.kind === 'up') await this.sendCardFile(q);
+          else await this.receiveCardFile(q);
+        } catch (e) {
+          q.state = e.name === 'AbortError' ? 'stopped' : 'fail';
+          q.error = e.name === 'AbortError' ? null : friendlyError(e, this.transport?.kind);
+          if (e.name === 'AbortError') for (const x of fs.queue) if (x.state === 'wait') x.state = 'stopped';
+        }
+        this.paintQueue();
+      }
+    } finally {
+      fs.running = false; fs.ctl = null;
+      window.removeEventListener('beforeunload', leave);
+      this.renderNav();
+      if (this.section === 'files') this.rerender();
+    }
+  }
+
+  async sendCardFile(q) {
+    const bytes = new Uint8Array(await q.file.arrayBuffer());
+    const sha256 = await sha256Hex(bytes);
+    const go = (replace) => uploadCardFile(this.client, q.path, bytes, { sha256, replace, signal: this.fs.ctl.signal, chunk: this.info.files.chunk || FILE_CHUNK,
+      onProgress: (at, n, from) => { if (from != null) q.from = from; q.at = at; this.paintQueue(); } });
+    let r;
+    try { r = await go(false); } catch (e) {
+      if (!e.exists) throw e;
+      if (!(await this.askReplace(q))) { q.state = 'skipped'; return; }
+      r = await go(true);
+    }
+    q.state = 'done'; q.at = q.size;
+    if (r.card) this.fs.card = r.card;
+    if (this.fs.path === q.dest) { this.fs.entries = null; this.loadFiles(); }
+    else if (this.fs.path === parentPath(q.dest) || q.dest.startsWith(this.fs.path === '/' ? '/' : this.fs.path + '/')) { this.fs.entries = null; this.loadFiles(); }
+  }
+
+  askReplace(q) {
+    return new Promise((resolve) => {
+      const done = (v) => { this.closeModal(); resolve(v); };
+      this.modal(h('div', h('h2', `Replace ${q.name}?`),
+        h('p', `There is a file of that name in ${q.dest === '/' ? 'the card’s top folder' : q.dest} already. Replace it with the one you’re sending?`),
+        h('div.row.end', h('button.btn.quiet', { onclick: () => done(false) }, 'Keep the old one'), h('button.btn.primary', { onclick: () => done(true) }, 'Replace it'))), { locked: true });
+    });
+  }
+
+  async receiveCardFile(q) {
+    const bytes = await downloadCardFile(this.client, q.path, { signal: this.fs.ctl.signal, chunk: this.info.files.chunk || FILE_CHUNK,
+      onProgress: (at, n) => { q.at = at; q.size = n; this.paintQueue(); } });
+    q.state = 'done';
+    const url = URL.createObjectURL(new Blob([bytes]));
+    const a = h('a', { href: url, download: q.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // The queue's rows, redrawn in place while a file goes (not the whole page: the table keeps its focus).
+  paintQueue() {
+    const box = document.getElementById('fs-queue');
+    const fresh = this.filesQueue();
+    if (box && fresh) box.replaceWith(fresh); else if (this.section === 'files' && !!box !== !!fresh) this.rerender();
+  }
+
+  filesQueue() {
+    const fs = this.fs;
+    if (!fs.queue.length) return null;
+    const left = fs.queue.filter((q) => q.state === 'wait' || q.state === 'run');
+    const run = fs.queue.find((q) => q.state === 'run');
+    const via = this.transport?.kind === 'ble' ? 'Bluetooth' : 'USB';
+    let eta = '';
+    if (run) {
+      const secs = (Date.now() - run.t0) / 1000, rate = (run.at - (run.from || 0)) / Math.max(secs, 0.1);
+      const rest = left.reduce((n, q) => n + (q.size - q.at), 0);
+      if (secs > 2 && rate > 0) eta = `about ${fmtDuration(rest / rate)} left over ${via}`;
+    }
+    const done = fs.queue.filter((q) => q.state === 'done').length;
+    const status = (q) => {
+      if (q.state === 'done') return h('span.ok', q.kind === 'up' ? 'Done, checked' : 'Downloaded');
+      if (q.state === 'fail') return h('span.error', q.error || 'Failed');
+      if (q.state === 'stopped') return h('span.muted', 'Stopped');
+      if (q.state === 'skipped') return h('span.muted', 'Kept the old one');
+      if (q.state === 'run') return h('span', q.at && q.at === q.size && q.kind === 'up' ? 'Checking…' : `${fileSize(q.at)} of ${fileSize(q.size)}`);
+      return h('span.muted', 'Waiting');
+    };
+    const retry = (q) => (q.state === 'fail' || q.state === 'stopped') && (q.kind === 'down' || q.file)
+      ? h('button.btn.small.quiet', { onclick: () => { q.state = 'wait'; q.error = null; this.rerender(); this.runQueue(); } }, q.kind === 'up' && q.state === 'fail' ? 'Go on' : 'Try again') : null;
+    return h('div.fs-queue#fs-queue', { role: 'region', 'aria-label': 'Transfers' },
+      h('div.card-head', h('h3', left.length ? (run?.kind === 'down' ? 'Receiving' : 'Sending') : 'Sent'),
+        h('span.muted.small', `${done} of ${fs.queue.length}${eta ? ', ' + eta : ''}`),
+        left.length ? h('button.btn.small', { onclick: () => fs.ctl?.abort() }, 'Stop')
+          : h('button.btn.small.quiet', { onclick: () => { fs.queue = fs.queue.filter((q) => q.state === 'fail'); this.renderNav(); this.rerender(); } }, 'Clear')),
+      h('ul.fs-q', ...fs.queue.map((q) => h('li', { class: q.state },
+        h('span.fs-q-name', h('b', q.name), h('span.muted.small', q.kind === 'up' ? ` to ${q.dest}` : ` from ${q.dest}`)),
+        h('progress', { max: Math.max(1, q.size), value: q.state === 'done' ? Math.max(1, q.size) : q.at, 'aria-label': q.name }),
+        h('span.fs-q-state.small', status(q), retry(q))))));
+  }
+
   // --------------------------------------------------- modal, toast, demo
   modal(content, { locked = false } = {}) {
     const m = $('#modal');
@@ -2930,6 +3341,17 @@ function offsetLabel(zone) {
   } catch { return ''; }
 }
 
+// A file's size: bytes under 1 KB (fmtBytes says at least 1 KB).
+export function fileSize(n) { return n == null ? '' : n < 1024 ? `${n} byte${n === 1 ? '' : 's'}` : fmtBytes(n); }
+// When a file was changed, as the card has it: nothing for a time the card can't have meant (FAT starts in 1980;
+// a board whose clock wasn't set yet writes 1980 or 2000).
+function fileWhen(t) {
+  if (!t || t < 978307200) return '';   // before 2001
+  const d = new Date(t * 1000), now = new Date();
+  if (now - d < 60000 && now - d >= 0) return 'just now';
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+export function fmtDuration(s) { s = Math.ceil(s); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; }
 function fmtBytes(n) { return n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`; }
 
 // A canvas showing four-grey levels in the panel's greys.

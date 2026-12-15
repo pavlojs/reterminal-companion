@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway</title>
+<meta name="description" content="The QR codes app in {{NAME}} turns the reTerminal Sticky into a guest WiFi sign: one scan and a phone is online. Six more cards hold a house manual, a menu, a review link or a note. It works offline and stays on screen while the board sleeps.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ecede8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1e20" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{NAME}}">
+<meta property="og:title" content="Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway">
+<meta property="og:description" content="One scan and your guests are on the WiFi: no password to spell out. Six more QR cards hold a house manual, a menu, a review link or a note. Made on the board, offline, and still on screen while it sleeps.">
+<meta property="og:url" content="https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/">
+<meta property="og:image" content="https://stickyos.org/shots/social-home.jpg">
+<meta property="og:image:secure_url" content="https://stickyos.org/shots/social-home.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The board’s home screen with its apps">
+<meta property="article:published_time" content="2026-12-15">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway">
+<meta name="twitter:description" content="One scan and your guests are on the WiFi: no password to spell out. Six more QR cards hold a house manual, a menu, a review link or a note. Made on the board, offline, and still on screen while it sleeps.">
+<meta name="twitter:image" content="https://stickyos.org/shots/social-home.jpg">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css">
+<link rel="alternate" type="application/atom+xml" title="{{NAME}} blog" href="https://stickyos.org/blog/feed.xml">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BlogPosting",
+   "headline": "Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway",
+   "description": "The QR codes app in Sticky OS turns the reTerminal Sticky into a guest WiFi sign: one scan and a phone is online. Six more cards hold a house manual, a menu, a review link or a note. It works offline and stays on screen while the board sleeps.",
+   "datePublished": "2026-12-15",
+   "dateModified": "2026-12-15",
+   "image": "https://stickyos.org/shots/social-home.jpg",
+   "url": "https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/",
+   "mainEntityOfPage": "https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/",
+   "author": {
+    "@type": "Organization",
+    "@id": "https://stickyos.org/#org",
+    "name": "Sticky OS",
+    "url": "https://stickyos.org/",
+    "logo": "https://stickyos.org/brand/assets/png/sticky-os-mark-colour-512.png",
+    "sameAs": [
+     "https://github.com/Sticky-OS/sticky-os"
+    ]
+   },
+   "publisher": {
+    "@type": "Organization",
+    "@id": "https://stickyos.org/#org",
+    "name": "Sticky OS",
+    "url": "https://stickyos.org/",
+    "logo": "https://stickyos.org/brand/assets/png/sticky-os-mark-colour-512.png",
+    "sameAs": [
+     "https://github.com/Sticky-OS/sticky-os"
+    ]
+   },
+   "inLanguage": "en"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Sticky OS",
+     "item": "https://stickyos.org/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Blog",
+     "item": "https://stickyos.org/blog/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway",
+     "item": "https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Facts from docs/guide.md (QR codes, the qr.* settings, Full screen), firmware/sticky-os/qrapp.ino and qr.h,
+     and the setup app's QR codes group (src/setup/app.js). Pictures are the board's captures
+     (src/shots/qr-*.png), taken in demo mode: the network, the link and the note are the demo's. -->
+<a class="skip" href="#main">Skip to content</a>
+{{HEADER}}
+<main id="main">
+<article class="post">
+  <header class="post-head wrap narrow">
+    <p class="kicker"><a href="../">Blog</a> · <time datetime="2026-12-15">15 December 2026</time></p>
+    <h1>Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway</h1>
+    <p class="lede">“What’s the WiFi password?” Then the spelling: capital K, zero not O, no, the other dash. The QR codes app in {{NAME}} ends that conversation. Guests point a phone at the board and they are online. Six more cards hold whatever else people keep asking you for.</p>
+  </header>
+  <div class="post-body wrap narrow">
+    <div class="shots">
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/qr-guest-wifi.png"><img src="../../shots/qr-guest-wifi.png" width="800" height="480" alt="The QR codes app: a large QR code on the left; on the right Scan to join, Guest WiFi and the network name Guest-WiFi, then Prev, 1 / 3 and Next, and the hint Double-tap for full screen"></a>
+        </div>
+        <figcaption>The Guest WiFi card: the network’s name, never its password</figcaption>
+      </figure>
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/qr-full-sleep.png"><img src="../../shots/qr-full-sleep.png" width="800" height="480" alt="The same card full screen and asleep: a bigger QR code with no status bar or buttons, Scan to join, Guest WiFi, Guest-WiFi, and a small moon in the corner"></a>
+        </div>
+        <figcaption>Full screen and asleep: the moon says the board is sleeping, and the code still scans</figcaption>
+      </figure>
+    </div>
+
+    <h2>One scan, and they’re on the WiFi</h2>
+    <p>The first card is <strong>Guest WiFi</strong>. It is the kind of code phones already understand: open the camera on an iPhone or an Android phone, point it at the board, tap <em>Join</em>. No app, no typing.</p>
+    <ul>
+      <li><strong>The password is never on the screen.</strong> The card shows the network’s name and nothing else. The password is inside the code, which is the point, so give guests a guest network and keep your own to yourself.</li>
+      <li><strong>WPA, WEP or open.</strong> Hidden networks work too.</li>
+      <li><strong>Made for e-paper.</strong> Every square of the code is a whole number of pixels, pure black on white, with a wide white border. E-paper has no backlight and no glare to get in the camera’s way.</li>
+      <li><strong>No internet needed.</strong> The board makes the code itself. The WiFi can be down, which is often exactly when someone is asking for the password.</li>
+    </ul>
+
+    <h2>It stays up while the board sleeps</h2>
+    <p>This is the part a tablet or an old phone can’t do. E-paper keeps its picture with the power off. <strong>Double-tap the code</strong> and it takes the whole screen: no status bar, no buttons, a bigger code. Let the board go to sleep and the code stays exactly where it is, readable all day, while the board sleeps on its battery.</p>
+    <p>So it can live where a guest looks first: on the fridge door, by the front door, on the shelf under the TV. The board is magnetic, and it works upright or sideways.</p>
+    <div class="shots two-portrait">
+      <figure class="device portrait">
+        <div class="screen">
+          <a href="../../shots/qr-guest-wifi-portrait.png"><img src="../../shots/qr-guest-wifi-portrait.png" width="480" height="800" loading="lazy" alt="The Guest WiFi card held upright: the QR code on top, then Scan to join, Guest WiFi, Guest-WiFi, and Prev, 1 / 3, Next at the bottom"></a>
+        </div>
+        <figcaption>Upright, with its buttons</figcaption>
+      </figure>
+      <figure class="device portrait">
+        <div class="screen">
+          <a href="../../shots/qr-full-portrait.png"><img src="../../shots/qr-full-portrait.png" width="480" height="800" loading="lazy" alt="The Guest WiFi card upright and full screen: a larger QR code, Scan to join, Guest WiFi in big letters, Guest-WiFi, and 1 / 3 at the foot"></a>
+        </div>
+        <figcaption>Upright and full screen. Tap a screenshot to see it whole.</figcaption>
+      </figure>
+    </div>
+
+    <h2>Six more cards, for everything else people ask</h2>
+    <p>Next to the WiFi card you can keep <strong>up to six cards</strong> of your own. Each has a label and a website address, a link or a short text (up to 200 bytes, about 200 letters). Swipe, press UP or DOWN, or tap <em>Prev</em> and <em>Next</em> to go from one to the other.</p>
+    <div class="shots">
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/qr-link.png"><img src="../../shots/qr-link.png" width="800" height="480" loading="lazy" alt="A link card: a QR code, the label Sticky OS and the address https://stickyos.org under it, card 2 of 3"></a>
+        </div>
+        <figcaption>A link card: the label, and the address it opens</figcaption>
+      </figure>
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/qr-note.png"><img src="../../shots/qr-note.png" width="800" height="480" loading="lazy" alt="A text card: a QR code, the label House note and the text Coffee beans are in the top cupboard, card 3 of 3"></a>
+        </div>
+        <figcaption>A text card: scan it and the note is on your phone</figcaption>
+      </figure>
+    </div>
+    <p>A link card goes straight to your address. There is no QR service in between, no account, no redirect that counts scans or stops working when a free plan ends.</p>
+
+    <h2>Seven ways to use it</h2>
+
+    <h3>1. The Airbnb welcome</h3>
+    <p>The message every host sends, on the wall instead:</p>
+    <ul>
+      <li><strong>Guest WiFi</strong>, full screen, by the door.</li>
+      <li><strong>House manual:</strong> a link to the document you already have, with the heating, the hob and the bins.</li>
+      <li><strong>Check-out:</strong> a text card. “Check-out is at 11. Keys back in the lockbox. Thank you!”</li>
+      <li><strong>Where we eat:</strong> a link to your saved list of places on the map.</li>
+      <li><strong>Call the host:</strong> a card that starts with <code>tel:</code> and your number. Most phones offer to dial it.</li>
+      <li><strong>Leave a review:</strong> the link, on show on the last morning.</li>
+    </ul>
+    <p>When the password changes between guests, you change it once in the setup app. Nothing to print, nothing to laminate.</p>
+
+    <h3>2. The fridge door at home</h3>
+    <p>Friends for dinner, the in-laws for a week, the babysitter on Friday. The WiFi card for all of them, and a text card for the note you would otherwise write on paper: where the coffee is, when the bins go out, which remote is which.</p>
+
+    <h3>3. The café counter</h3>
+    <p>WiFi for customers, the menu, the allergen list, your page for reviews, your Instagram. One board by the till instead of five stickers, and the menu link changes when the menu does.</p>
+
+    <h3>4. The meeting room and the front desk</h3>
+    <p>Guest WiFi for visitors, the room’s booking calendar, the visitor sign-in form, the slides for today’s session.</p>
+
+    <h3>5. The market stall or the conference table</h3>
+    <p>Your shop, your newsletter sign-up, a payment link, your contact details. It runs on its battery, so it stands on a table with no cable.</p>
+
+    <h3>6. The classroom or the workshop</h3>
+    <p>Today’s worksheet, the shared folder, the feedback form. Swap the cards before each session from the laptop you already have open.</p>
+
+    <h3>7. The party</h3>
+    <p>The WiFi, the shared playlist everyone adds to, the photo album to upload to afterwards. Double-tap, put it on the drinks table, forget about it.</p>
+
+    <p>One word of care: a QR code is readable by anyone who can see it. A guest WiFi password is fine. A door code is not.</p>
+
+    <h2>Set it up in two minutes</h2>
+    <ol>
+      <li>Open the <a href="../../setup/">setup app</a> in Chrome or Edge and connect to the board, over USB or Bluetooth.</li>
+      <li>In the list on the left, under <em>Apps</em>, click <strong>On this board</strong>, then the ⚙ next to <strong>QR codes</strong>.</li>
+      <li>Type the <strong>guest network’s name and password</strong>, and pick its security (most networks are WPA). The password is kept on the board: it is never sent back to the setup app and never shown on the screen.</li>
+      <li>Add your <strong>cards</strong>: a label, and a link or a text for each.</li>
+      <li>Click <strong>Save and restart</strong>. The <strong>QR codes</strong> tile appears on the home screen. It stays hidden until there is something to show.</li>
+    </ol>
+    <p>Then open it, double-tap, and put the board where people will see it.</p>
+
+    <h2>Two things that go well with it</h2>
+    <ul>
+      <li><strong>A screen lock.</strong> A board left where guests are can ask for a PIN before it does anything else, while the code stays on show. See <a href="../sticky-os-1-16-screen-lock-pin-reterminal-sticky/">the screen lock in {{NAME}} 1.16</a>.</li>
+      <li><strong>A button that opens it.</strong> Settings → Buttons can make holding OK open any app, QR codes included: one press when someone asks. See <a href="../sticky-os-1-18-ok-menu-turn-off-button-settings/">{{NAME}} 1.18</a>.</li>
+    </ul>
+
+    <h2 id="get">Get it</h2>
+    <p>QR codes is part of {{NAME}} since version 1.13, and it is free, like the rest. On a board running {{NAME}}, open Settings → Software update, tap Check now, then Install. To install it the first time, see <a href="../../#install">Install</a>. The <a href="https://github.com/Sticky-OS/sticky-os/blob/main/docs/guide.md" target="_blank" rel="noopener noreferrer">guide</a> has every detail.</p>
+    <p>Using it for something that isn’t on this list? Tell us in the <a href="https://github.com/Sticky-OS/sticky-os/discussions" target="_blank" rel="noopener noreferrer">discussions</a>.</p>
+    <nav class="more-posts" aria-labelledby="more-h">
+      <h2 id="more-h">More from the blog</h2>
+      <ul>
+      <li><a href="../sticky-os-1-16-screen-lock-pin-reterminal-sticky/">{{NAME}} 1.16: a screen lock with a PIN, for a board left on show</a></li>
+      <li><a href="../google-calendar-e-paper-fridge-display-no-subscription/">Your Google Calendar on an e-paper fridge display, no subscription</a></li>
+      <li><a href="../install-custom-firmware-reterminal-sticky/">How to install custom firmware on the reTerminal Sticky</a></li>
+      </ul>
+    </nav>
+    <p class="post-end"><a class="button" href="../../setup/">Open the setup app</a> <a href="../../#install">Install {{NAME}}</a></p>
+  </div>
+</article>
+</main>
+<footer>
+  <div class="wrap">
+    <p><span class="brand">{{NAME}}</span></p>
+    <div>
+      <p>An independent, open-source firmware for the <a href="https://stickyos.org/buy" target="_blank" rel="sponsored noopener noreferrer">Seeed reTerminal Sticky</a>. Not made or endorsed by Seeed Studio. Seeed and reTerminal are trademarks of their owners, named here only to say which board this firmware runs on.</p>
+      <p>Links to buy the board are affiliate links: if you buy through one, the project earns a commission at no cost to you.</p>
+      <p>Every screenshot is the board’s own picture, captured as drawn.</p>
+      <p><a href="https://github.com/Sticky-OS/sticky-os" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://www.youtube.com/@stickyosapp" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="../../brand/">Brand</a> · <a href="https://github.com/Sticky-OS/sticky-os/issues" target="_blank" rel="noopener noreferrer">Issues</a> · <a href="https://github.com/Sticky-OS/sticky-os/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT licence</a></p>
+      <p>Hosted on <a href="https://spacefast.com/" target="_blank" rel="noopener noreferrer">Spacefast</a>, by <a href="https://automattic.com/" target="_blank" rel="noopener noreferrer">Automattic</a>.</p>
+    </div>
+  </div>
+</footer>
+<script src="../../lightbox.js" defer></script>
+<script type="module" src="../../menu.js"></script>
+</body>
+</html>

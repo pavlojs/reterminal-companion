@@ -58,3 +58,18 @@ static bool homeOp(const String &op, const pj::Val &doc, bool readOnly, bool &ok
   ok = true, rest = homeListJson();
   return true;
 }
+
+// An app's id for buttons.* ("app:weather"): a built-in one's APP_IDS, an installed one's package id.
+static const char *appIdOf(int a) {
+  if (a >= APP_PKG) return a - APP_PKG < sdPkgTotal() ? sdPkgs[a - APP_PKG].id : "";
+  return a >= 0 && a < APP_COUNT ? APP_IDS[a] : "";
+}
+
+// An "app:<id>" action's app: a built-in one that can be on Home (not Settings' empty slots), or an
+// installed one by its package id (APP_PKG + its place). -1: none on this board.
+static int appById(const char *id) {
+  for (int a = 0; a < APP_COUNT; a++)
+    if ((homeListed(a) || a == APP_SETTINGS) && !strcmp(id, APP_IDS[a])) return a;
+  int k = sdFind(id);
+  return k >= 0 ? APP_PKG + k : -1;
+}

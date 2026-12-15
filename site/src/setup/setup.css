@@ -475,3 +475,56 @@ body.connected .setup-intro h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin-b
   .home-row .sw-text { display: none; }
   .home-row > .btn-gap:last-of-type { display: none; }
 }
+
+/* ---------------------------------------------------------------- files on the card */
+.btn.disabled { opacity: .42; pointer-events: none; }
+.files .card-head { align-items: flex-start; }
+.fs-room { min-width: min(100%, 16rem); text-align: right; }
+.fs-room .meter { margin: .35rem 0 0; }
+.fs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin: 1.25rem 0 .75rem; }
+.fs-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .55rem; font-size: 1.1rem; min-width: 0; }
+.fs-crumbs b { overflow-wrap: anywhere; }
+.fs-sep { color: var(--graphite); }
+.fs-buttons { display: flex; gap: .6rem; flex-wrap: wrap; }
+.fs-wrap { overflow-x: auto; }
+.fs-table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+.fs-table th { text-align: left; font-size: .85rem; color: var(--graphite); padding: .4rem .6rem; border-bottom: 2px solid var(--ink); }
+.fs-table td { padding: .5rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.fs-table th:first-child, .fs-table td:first-child { width: 1.6rem; padding-left: 0; padding-right: 0; }
+.fs-table td:first-child svg.ic { width: 1.35rem; height: 1.35rem; display: block; }
+.fs-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fs-table td.muted { white-space: nowrap; font-size: .92rem; }
+.fs-table tbody tr:hover { background: var(--shade); }
+.fs-name { font-weight: 700; overflow-wrap: anywhere; text-align: left; }
+.btn.link.fs-name { font-size: 1rem; color: var(--ink); }
+.fs-ext { margin-left: .5rem; font: 700 .68rem/1 var(--text); border: 1.5px solid var(--graphite); color: var(--graphite); border-radius: .3rem; padding: .18rem .3rem .14rem; vertical-align: .1em; }
+.fs-table .tag.secret { margin-left: .5rem; }
+.fs-acts { text-align: right; white-space: nowrap; }
+.fs-acts .btn + .btn { margin-left: .4rem; }
+.fs-up td { color: var(--graphite); }
+.fs-drop { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1.25rem; align-items: center; padding: 1.25rem 1.5rem; margin: 1.25rem 0 1rem;
+  border: 2px dashed var(--ink); border-radius: 1rem; background: color-mix(in srgb, var(--mark) 28%, transparent); cursor: pointer; }
+.fs-drop svg.ic { grid-row: 1 / span 3; width: 2.4rem; height: 2.4rem; }
+.fs-drop b { font: 700 1.15rem/1.2 var(--display); font-stretch: 92%; }
+.fs-drop:hover, .fs-drop.over { background: color-mix(in srgb, var(--mark) 55%, transparent); }
+#fs-files:focus-visible + .fs-drop { box-shadow: 0 0 0 3px var(--mark); }
+.fs-queue { margin-top: 1.25rem; }
+.fs-queue .card-head { align-items: center; justify-content: flex-start; }
+.fs-queue .card-head .btn { margin-left: auto; }
+.fs-q { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .5rem; }
+.fs-q li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(6rem, 1fr) minmax(8rem, auto); gap: .4rem 1rem; align-items: center; }
+.fs-q-name { overflow-wrap: anywhere; }
+.fs-q progress { width: 100%; accent-color: var(--ink); }
+.fs-q-state { text-align: right; display: flex; gap: .5rem; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.fs-foot { margin: 1.5rem 0 0; max-width: 70ch; }
+/* A narrow panel (the demo board beside it, a phone): no Changed column, the buttons under each other. */
+.card.files { container-type: inline-size; }
+.fs-table td:nth-child(2) { min-width: 10rem; }
+@container (max-width: 44rem) {
+  .fs-table th:nth-child(4), .fs-table td:nth-child(4) { display: none; }
+  .fs-acts .btn { display: flex; width: 100%; }
+  .fs-acts .btn + .btn { margin: .3rem 0 0; }
+  .fs-q li { grid-template-columns: minmax(0, 1fr) minmax(5rem, 9rem); }
+  .fs-q-state { grid-column: 1 / -1; justify-content: flex-start; }
+  .fs-room { text-align: left; }
+}

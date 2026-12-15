@@ -4,6 +4,8 @@ firmware/test/ebook/build/
 firmware/test/bus/build/
 firmware/test/refresh/build/
 firmware/test/lock/build/
+firmware/test/buttons/build/
+firmware/test/files/build/
 firmware/test/qr/build/
 firmware/test/voicequeue/build/
 firmware/test/spend/build/

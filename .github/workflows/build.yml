@@ -73,6 +73,10 @@ jobs:
         run: firmware/test/refresh/run.sh
       - name: Screen lock (the PIN pad's steps, the wait after wrong tries)
         run: firmware/test/lock/run.sh
+      - name: Buttons (the buttons.* settings, the OK menu's tiles, the old Hold OK setting)
+        run: firmware/test/buttons/run.sh
+      - name: Files on the card (paths kept on the card, listing, resumable uploads checked by SHA-256)
+        run: firmware/test/files/run.sh
       - name: Bus app parsers (stops, TfL, NextBuses)
         run: firmware/test/bus/run.sh
       - name: QR encoder, WiFi payload, and cards config

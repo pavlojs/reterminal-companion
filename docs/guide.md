@@ -25,8 +25,9 @@ weather is for. Three ways to change them:
   time, background refresh. **Apps**: every app on the home screen, built-in
   and installed, with a switch to show or hide each and ⚙ for its own
   settings (Weather's town, Calendar's links, the OpenAI key under Notes, the
-  photos to send under Photos, see [Photos](#photos)); and *Get more apps*,
-  the optional apps (see [Optional apps](#optional-apps)). **Advanced**:
+  photos to send under Photos, see [Photos](#photos)); *Get more apps*,
+  the optional apps (see [Optional apps](#optional-apps)); and *Files*, the
+  microSD card's files (see [Files on the card](#files-on-the-card)). **Advanced**:
   MQTT broker, telemetry, software updates, factory reset. The board's own
   Settings has the same three groups.
 
@@ -125,6 +126,14 @@ then 1, 2, 4 and every 5 minutes.
 | `refresh.start_hour`, `refresh.end_hour` | Active window for background refresh (`0` to `23`, local time). Quiet hours outside `[start_hour, end_hour)` are skipped; equal values mean 24/7 with no quiet hours, and `start_hour > end_hour` wraps overnight. In `daily` mode, `start_hour` is the wake hour | `7`, `22` |
 | `refresh.target` | What a silent wake fetches: `weather` (Home and Weather screens, fast ~5 s wake) or `weather_calendar` (also updates iCal events on Home and Calendar) | `weather` |
 | `refresh.min_battery` | Minimum battery percentage (`5` to `50`) for timer wakes on battery; ignored on USB power | `15` |
+| `buttons.hold_ok` | What holding OK does: one action, `menu` (the OK menu), `off`, `sleep`, `voice`, `refresh`, `clean`, `home`, `quick` (quick settings), `lock`, or `app:<id>` (a built-in app's id, such as `app:weather`, or an installed app's package id). In Notes and the Recipes list holding OK always records. Never set, a board with `openai.api_key` records (`voice`). Also in Settings → Buttons | `menu` |
+| `buttons.menu` | The OK menu's tiles: up to 4 actions, comma-separated, none twice, not `menu`. `off` goes first when it's missing; `voice` is `clean` on a board that can't record. Also in Settings → Buttons | `off,sleep,voice,home` |
+| `buttons.hold_updown` | What holding UP and DOWN for 2 seconds does: one action, as `buttons.hold_ok`. Also in Settings → Buttons | `sleep` |
+| `buttons.off_screen` | What Turn off leaves on the screen: `logo` (the logo, or `poweroff.jpg` from the card) or `screen` (the screen as it was) | `logo` |
+
+An action that can't run on the board (an app that isn't on Home, `voice`
+without an OpenAI key, `lock` without the screen lock) gives the key's
+default; the board's log says so.
 
 The board's own preferences (rotation, sound, temperature unit, sleep,
 the screen lock, hidden apps and games) stay in the board's Settings. *Erase settings* in the setup app
@@ -262,8 +271,8 @@ screen is much like a simplified Android phone's:
 
 **Quick settings:** swipe down from the status bar, on any screen. Tiles:
 rotation (turns with the board, or locked the way it is now), sound, WiFi
-(tap to connect again), clean screen (a full refresh to clear ghosting), sleep
-now, and all settings. A filled tile is on. Swipe up or press OK to close.
+(tap to connect again), clean screen (a full refresh to clear ghosting), power
+(the OK menu below), and all settings. A filled tile is on. Swipe up or press OK to close.
 
 **Going home** from an app: tap the status bar (a house shows at its left),
 swipe up from the bottom edge, or press UP and DOWN together briefly. In
@@ -311,7 +320,7 @@ timer adds an hourglass and its minutes left when there is room.
 | Weather | Now, and five days. Tap a day (or now, for today) for its hours, under the day's *High* and *Low* (beside the day in landscape, on a line of their own in portrait): in landscape a chart, the temperature as a line with its value every three hours, the chance of rain as bars under it (filled when rain is expected), the sky, the hour and the wind beneath; in portrait a row for each hour (sky, temperature, chance and amount of rain, wind), a page at a time. Swipe sideways (or the arrows) for the next or previous day; Back, OK, or a swipe down returns. Away from home (`weather.away`), the town's name has its distance from home under it (*15 km from home, by the internet address*) and two dots beside it: a sideways swipe on the forecast shows home and back, OK on home fetches it again, and Weather opens on the town. The board's own reading (*Local sensor:*) is under the humidity in portrait and in the right-hand column in landscape. *Open-Meteo.com* in small type credits the forecast, as its licence asks | api.open-meteo.com for the town found from the internet address, or the one in the settings (the coordinates are sent with each request). A day's hours are fetched when you open them and kept until the board restarts (fetched again after 3 hours) |
 | Calendar | Read only, made to be read from across the room. A black card on top: the event on now (until when, time left, what's next today), or what's next ("Free until 14:00", "in 25 min"; "Nothing else today" and tomorrow's first event in the evening). Under it the week, Monday first, today in a black circle and a dot under days with events still to come. Then the agenda: a heading for each day with that day's forecast high / low (five days), a row for each event (start time and title; a bar marks one that's on now), and "Nothing else today" at the end of today. Events are added on the phone | Your calendars' secret iCal links (`calendar.ics`, up to three: Google, iCloud, Outlook...; see [Calendar links](#calendar-links)), and measurement `calendar` in your InfluxDB bucket if you set one up (see `influx.h` for what writes it); the forecast from Weather |
 | Notes | Tasks with tick boxes, notes, and the AI's last line | Kept in the board's flash; changed by voice or by typing on the on-screen keyboard |
-| Timer | A countdown in large digits: 1, 3, 5, 10, 25 minutes or an hour; +1 and +5 minutes and Stop while it runs | The board. It rings even with button sounds off, and opens itself when the time is up. The board doesn't sleep while it runs |
+| Timer | A countdown in large digits: 1, 3, 5, 10, 25 minutes or an hour; +1 and +5 minutes and Stop while it runs | The board. It rings even with button sounds off, and opens itself when the time is up. The board doesn't sleep while it runs: UP + DOWN held, or Sleep or Turn off in the OK menu, bring up the Timer, with *Stop the timer to sleep* |
 | Photos | Two albums, one after the other: the board's own photos, then the microSD card's JPEGs, in four greys, a new one every 10 minutes. The status bar says which album and where in it ("Board photos 2 / 5"). With none, it says how to add some. Double-tap the photo for full screen: the photo edge to edge, no status bar; double-tap again to bring it back | Photos sent from the setup app, kept in the board's flash (up to 100); the card's `photos` folder (baseline JPEG; progressive ones are refused) |
 | Quote | Quote of the Day in large serif italic, the author under it; a long quote wraps and gets smaller type. It changes at local midnight. *New quote* (or OK) shows another. Double-tap the quote for full screen: only the words, larger (up to 40 pt, still smaller for a long one), and the author, with ZenQuotes' credit in small type at the foot when it's theirs; double-tap again to bring back the heading and the button | Today's quote from ZenQuotes (`zenquotes.io/api/today`, free, no key), fetched once a day and kept in the board's flash (`/quote.txt`), so it shows offline too; *New quote* asks `/api/random`. Its quotes show ZenQuotes' attribution, as its free API asks. Without WiFi, with `quotes.online` off, or when ZenQuotes asks for a pause (it allows 5 requests in 30 s; the board waits 7 s between them), a quote comes from the board's own list of 54 public-domain quotes, and a quiet line under it says so |
 | Recipes | Say what you'd like to cook ("a quick vegetarian pasta for two") or type it, and the AI writes a recipe: the title, the time and how many it serves, the ingredients with tick boxes (tap one while you cook; the ticks last until another recipe is opened), the numbered steps, tips. A page at a time: large type (18 pt) with the board sideways, 12 pt held upright. Saved recipes are a list, newest first; *Delete* (tap twice) | Speech to text as for Notes (OpenAI or your relay), then the model in `notes.ai_model` answers as strict JSON (OpenAI structured outputs). The board reads it defensively (code fences and words around it, trailing commas, numbers as text, ingredients as plain strings, all capped, and anything the fonts lack folded to a look-alike) and keeps up to 30 in its flash (`/recipes/`; the 31st replaces the oldest). Failures say why: *AI key rejected: it's expired or wrong*, *The AI's recipe came back garbled. Try again.* |
@@ -429,7 +438,54 @@ Controls inside an app:
   update installs or a voice note is being sorted. Boards updated from 1.16
   or earlier that were on *Never* move to 5 minutes once; choose *Never*
   again to keep it awake.
-- **Hold UP and DOWN for 2 seconds:** deep sleep. OK wakes it. The screen
+- **Hold OK: the OK menu.** A card over the screen with up to four tiles
+  (*Turn off*, *Sleep*, *Voice note* and *Home* to start with; *Clean screen*
+  instead of *Voice note* without an OpenAI key) and *Cancel*. UP / DOWN move
+  the ring, OK chooses; a tap chooses too, a tap outside the card or 10
+  seconds left alone closes it. *Power* in quick settings opens it as well.
+- **Settings → Buttons** chooses what the buttons do:
+  - *Hold OK*: the OK menu (the default), or any one action straight away.
+    Boards with an OpenAI key that never chose keep *Voice note*, as before
+    1.18; a choice made in the earlier Settings → Hold OK carries over. In Notes
+    and the Recipes list, holding OK always records.
+  - *OK menu*: its tiles, up to four. *Turn off* is always one of them.
+  - *Hold UP + DOWN*: *Sleep* (the default) or any other action. Not while
+    the board is locked.
+  - *Screen when off*: the logo (or `poweroff.jpg`, below), or the screen as
+    it was.
+
+  *Hold OK* and *Hold UP + DOWN* open a card over the page with every action
+  on one screen, the current one in black with a tick, and *Apps ›* for the
+  apps on the home screen (ten at a time; swipe up for more). *OK menu* opens
+  the menu's own card to edit: tap a tile (or ring it and press OK) to choose
+  what goes there, or *No tile*; an empty place says *Add a tile*. An action
+  already in another tile shows that tile's number, and choosing it swaps the
+  two. *Turn off* keeps its place. Each change is saved at once; *Done* closes
+  the card. UP / DOWN move the ring, OK chooses, the footer says what the
+  ringed action does (or why it can't run here), and a tap outside the card
+  or 30 seconds left alone closes it.
+
+  The actions: *OK menu*, *Turn off*, *Sleep*, *Voice note*, *Refresh* (what
+  OK does in Weather, Calendar, AI spend and Bus: fetch now and a full
+  redraw; on Home, the weather and the calendar; elsewhere a full redraw),
+  *Clean screen*, *Home*, *Quick settings*, *Lock now*, and opening any app
+  that is on the home screen. One that can't run on this board is grey, with
+  the reason: *Voice note* needs an OpenAI key and Notes on Home, *Lock now*
+  the screen lock, an app being on Home. If a chosen action stops being
+  possible (the app hidden, the key removed), the button does its default
+  instead, and a menu tile is left out (*Voice note* becomes *Clean screen*).
+  Sleep and Turn off wait while a voice note is still being sorted. The same
+  four settings are the `buttons.*` keys below, for the setup app.
+- **Turn off:** the screen shows `poweroff.jpg` from the top of the microSD
+  card if there is one (a baseline JPEG, filling the screen like a
+  full-screen photo; 800 x 480, or 480 x 800 for a board held upright), or
+  the Sticky OS logo and *Off. Hold OK to turn on* (with *Screen when off*
+  set to *As it was*, the screen stays as it was, with the moon). Turned off, the board
+  doesn't refresh and UP and DOWN don't wake it: hold OK about 2 seconds
+  (a tick says it's starting), and it comes back where it was. A shorter
+  press lets it sleep on, the screen untouched. Not while the Timer runs.
+- **Hold UP and DOWN for 2 seconds:** deep sleep (unless Settings → Buttons
+  says otherwise; it acts once both are let go). Any button wakes it. The screen
   stays as it was (a quote, a photo, your list), with a small moon in the
   status bar, or in the top corner in full screen, to say the board is asleep
   and the screen isn't updating. The last forecast and located town stay in
@@ -692,6 +748,35 @@ battery; left half an hour with no request and no touch, the board goes back
 to Settings by itself. Five wrong codes make a new one on the screen. It's
 plain HTTP on your own network, like a router's page: use it on networks you
 trust.
+
+## Files on the card
+
+The setup app's **Files** page (over the cable, or Bluetooth in setup mode;
+on a board whose firmware has it) shows the microSD card in the board, a
+folder at a time: each file's size and when it was changed, and how much of
+the card is free. Open a folder by its name, go back up by the path above the
+list. **New folder**; **Download** a file; **Delete** a file or an empty
+folder (tap twice; a folder with something in it is refused).
+
+**Upload files**, or drop them on the page: they go one after the other,
+with how much is left. Books (EPUB, MOBI, AZW3, FB2, PDF, TXT, HTML) go to
+the card's `books` folder (or `ebooks`, if that's the one the card has),
+where Books reads them, unless the folder open is already in it; JPEGs go to
+`photos`, for Photos. With no such folder they go to the card's top, which
+is where the apps look then. Anything else goes to the folder open. A file of
+the same name is replaced only if you say so.
+
+Each file goes into a `.part` file first, and the board checks its size and
+SHA-256 before it becomes the file. A transfer cut short (the cable pulled,
+the board restarted) goes on where it stopped when you send the same file
+again: *Go on* in the list. *Stop* drops what was sent. Over the cable a file
+goes to the board at about 6 KB a second (a book of 500 KB in a minute and a
+half) and comes back at about 3 to 4; for large files a card reader is quicker.
+
+The board's own folders, `.sticky` (Books' ready copies, the upload under
+way), `apps` (installed apps: see [Optional apps](#optional-apps)) and
+`System Volume Information`, are marked locked: you can look in them and
+download, not change them.
 
 ## Photos
 

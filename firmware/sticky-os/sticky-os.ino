@@ -99,7 +99,9 @@
 #include "bookfonts.h"
 #include "booklib.h"
 #include "bookpage.h"
+#include "buttons_core.h"
 #include "card.h"
+#include "cardfiles.h"
 #include "config.h"
 #include "games.h"
 #include "tutor7_core.h"
@@ -291,7 +293,8 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 enum SettingsPage {
   SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE,
   SP_REFRESH, SP_REFRESH_FREQ, SP_REFRESH_START, SP_REFRESH_END, SP_REFRESH_TARGET, SP_REFRESH_BATTERY, SP_LOCK, SP_WEB,
-  SP_BRIEF, SP_BRIEF_HOUR
+  SP_BRIEF, SP_BRIEF_HOUR,
+  SP_BUTTONS, SP_BTN_OFF_SCREEN  // Settings > Buttons, and its Screen when off (buttons.ino; the rest are a chooser card)
 };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
@@ -302,6 +305,7 @@ struct ListRow {
   int kind, id, icon;  // icon: -1 none, 0.. a settings picture, 100 + n app n's icon
   String title, summary;
   bool on;
+  bool dim = false;  // drawn faint and can't be chosen (Settings > Buttons: an action that can't run here)
 };
 
 // The home screen's grid, worked out for the way the board is held.
@@ -405,6 +409,7 @@ static uint32_t timerRingsAt;           // millis() when the running timer rings
 static bool timerRunning;
 static int timerMinutes = 5;        // the length last chosen
 static String timerSay;             // "Time's up at 14:32", or empty
+static uint32_t timerNoSleepAt;      // millis() when a sleep was refused for the running timer (timerKeepsAwake())
 static int quickFrom = SCREEN_HOME;
 static bool demoMode;               // screenshots: made-up events, notes, town and network (serial "demo on")  // where the quick settings go back to
 static int settingsPage;             // Settings' main list, or one of its option pages
@@ -553,6 +558,26 @@ static void rotateCanvas() {
 static const char *listenHint;  // set while the microphone records: the card's small line
 static int voiceCardDemo;       // serial "listen show|think|off": the card on its own, for screenshots
 static void drawVoiceCard();
+// The OK menu (holding OK, or Power in quick settings): a card over the screen,
+// drawn by show() as the voice card is. Turn off: only OK, held, wakes it (setup()).
+static bool okMenuOpen;
+static bool okMenuEdit;  // Settings > Buttons > OK menu: the same card, to change its tiles (Done, not Cancel)
+static void drawOkMenu();
+static void okMenuShow();
+// Settings > Buttons' chooser (buttons.ino): a card over the page, over the OK menu's in edit mode.
+static bool pickOpen;
+static uint32_t pickAt;  // millis() of the last thing done in it
+static void drawPicker();
+static void pickDrop();  // it, and the OK menu's card in edit mode, put away (without a redraw)
+static void pickOpenTile(int slot);
+static bool btnSettingsLink(int id);
+static int btnMenuChosen(BtnRef out[BTN_MENU_MAX]);
+enum { BTN_ROW_HOLD_OK = 700, BTN_ROW_MENU, BTN_ROW_UPDOWN };  // Settings > Buttons' rows that open a card
+// What the buttons do (buttons.ino): buttons.* as it runs on this board (`log`: say it when a value can't).
+static BtnRef btnHoldOk(bool log = false);
+static BtnRef btnHoldUpDown(bool log = false);
+static int btnMenu(BtnRef out[BTN_MENU_MAX], bool log = false);
+RTC_DATA_ATTR static bool rtcOff;
 static bool sleepingNow;  // deepSleep(): the screen stays, with a moon (fullScreenOn(), drawBar())
 static bool fullScreenOn();
 static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
@@ -572,6 +597,8 @@ static void show(bool full) {
   partials = full ? 0 : partials + (idle ? 1 : 5);
   (full ? fullRefreshes : partialRefreshes)++;
   drawVoiceCard();
+  if (okMenuOpen) drawOkMenu();
+  if (pickOpen) drawPicker();
   if (sleepingNow && fullScreenOn()) {  // no status bar: the moon in a small badge, top right
     canvas->fillRoundRect(W - 52, 8, 44, 36, 10, PAPER);
     canvas->drawRoundRect(W - 52, 8, 44, 36, 10, INK);
@@ -599,6 +626,7 @@ static void show(bool full) {
 // screen). The panel's slower four-grey refresh.
 static void showGrey(const uint8_t *photo, int top) {
   if (!panel) return;
+  if (okMenuOpen || pickOpen) return show(false);  // the menu over a photo: on plain paper, in black and white
   uint32_t t = millis();
   const uint8_t *mono = canvas->getBuffer();
   const size_t n = NW / 4 * NH;
@@ -874,6 +902,11 @@ static void settingsLoad() {
     if (settings.sleepChoice == 0) settings.sleepChoice = 1, prefs.putInt("sleep", 1);
     prefs.putBool("sleep_def", true);
   }
+  // Settings > Hold OK was kept here for a while: once, it becomes buttons.hold_ok (buttons.ino).
+  if (prefs.isKey("hold_ok")) {
+    btnMigrate(prefs.getInt("hold_ok", 0));
+    prefs.remove("hold_ok");
+  }
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
   // Bus is for the UK, so it starts hidden, until a stop is set: the first
   // start after that shows it once (Settings can hide it again).
@@ -1071,6 +1104,13 @@ static void cardIcon(int x, int y) {  // 16 x 20, a card with a cut corner
   canvas->drawLine(x + 15, y + 19, x, y + 19, INK);
   canvas->drawLine(x, y + 19, x, y, INK);
   for (int i = 0; i < 3; i++) canvas->drawFastVLine(x + 3 + i * 3, y + 3, 5, INK);
+}
+
+// The power sign: a ring open at the top, a bar through the gap. r is the ring's radius, t its thickness.
+static void powerGlyph(int cx, int cy, int r, int t) {
+  for (int k = 0; k < t; k++) canvas->drawCircle(cx, cy, r - k, INK);
+  canvas->fillRect(cx - r / 2, cy - r - 1, r, r / 2 + 2, PAPER);
+  canvas->fillRect(cx - t / 2, cy - r - 3, t, r + 2, INK);
 }
 
 static void houseIcon(int x, int y) {  // 22 x 20: the way home
@@ -3060,7 +3100,7 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_LOCK };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_LOCK, SI_POWER };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
@@ -3089,6 +3129,7 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
         canvas->drawCircleHelper(cx + 2, cy, 13 - k, 2 | 4, INK);
       }
       break;
+    case SI_POWER: powerGlyph(cx, cy, 13, 3); break;
     case SI_SLEEP:  // a moon
       canvas->fillCircle(cx, cy, 13, INK);
       canvas->fillCircle(cx + 7, cy - 5, 11, PAPER);
@@ -3157,6 +3198,16 @@ static void switchMark(int right, int cy, bool on) {  // 56 x 30, its right edge
 static void radioMark(int right, int cy, bool on) {
   ring(right - 14, cy, 14, 3);
   if (on) canvas->fillCircle(right - 14, cy, 7, INK);
+}
+
+// A switch or a circle that can't be used: drawn, then every other pixel taken out, so it looks grey.
+static void faintMark(int right, int cy, bool isSwitch, bool on) {
+  int w = isSwitch ? 56 : 28;
+  if (isSwitch) switchMark(right, cy, on);
+  else radioMark(right, cy, on);
+  for (int y = cy - 15; y <= cy + 15; y++)
+    for (int x = right - w; x <= right; x++)
+      if ((x + y) & 1) canvas->drawPixel(x, y, PAPER);
 }
 
 static void chevron(int right, int cy) {
@@ -3234,7 +3285,7 @@ static void drawList(const std::vector<ListRow> &rows) {
       else if (r.icon >= ICON_SIGNAL) signalIcon(LIST_LEFT + 22, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
       else if (r.icon >= 100) appIcon(r.icon - 100, LIST_LEFT + 22, cy, 34);
       else if (r.icon >= 0) settingsIcon(r.icon, LIST_LEFT + 22, cy);
-      const GFXfont *titleFont = info ? &FreeSans12pt7b : &FreeSansBold12pt7b;
+      const GFXfont *titleFont = info || r.dim ? &FreeSans12pt7b : &FreeSansBold12pt7b;  // faint: not bold
       int titleY = r.summary.length() ? y + 30 : cy + 8;  // alone, the title sits level with its switch or circle
       text(x, titleY, titleFont, fitted(titleFont, r.title, listTextW(r)).c_str());
       int ly = r.title.length() ? y + 30 + LIST_LINE - 2 : y + 30;
@@ -3243,7 +3294,8 @@ static void drawList(const std::vector<ListRow> &rows) {
           text(x, ly, info ? &FreeSansBold12pt7b : &FreeSans12pt7b, line.c_str());
           ly += LIST_LINE;
         }
-      if (r.kind == ROW_SWITCH) switchMark(right, cy, r.on);
+      if (r.dim && (r.kind == ROW_SWITCH || r.kind == ROW_RADIO)) faintMark(right, cy, r.kind == ROW_SWITCH, r.on);
+      else if (r.kind == ROW_SWITCH) switchMark(right, cy, r.on);
       else if (r.kind == ROW_RADIO) radioMark(right, cy, r.on);
       else if (r.kind == ROW_LINK) chevron(right, cy);
       bool nextIsHeader = i + 1 < last && rows[i + 1].kind == ROW_HEADER;
@@ -3380,6 +3432,10 @@ static std::vector<ListRow> settingsRows() {
         else utf8Copy(v, T(S_NEVER), sizeof v);
         add(ROW_RADIO, i, -1, v, i ? T(S_SET_SLEEP_HINT) : "", settings.sleepChoice == i);
       }
+      return rows;
+    case SP_BUTTONS:
+    case SP_BTN_OFF_SCREEN:
+      btnSettingsRows(rows);
       return rows;
     case SP_LOCK:
       add(ROW_BACK, -1, -1, T(S_SET_LOCK), "");
@@ -3631,6 +3687,7 @@ static std::vector<ListRow> settingsRows() {
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
   else utf8Copy(v, T(S_NEVER), sizeof v);
   add(ROW_LINK, SP_SLEEP, SI_SLEEP, T(S_SET_SLEEP), v);
+  add(ROW_LINK, SP_BUTTONS, SI_POWER, T(S_SET_BUTTONS), TF(S_BTN_SUMMARY, btnName(btnHoldOk()).c_str()));
   add(ROW_LINK, SP_REFRESH, SI_CHECK, T(S_SET_REFRESH), refreshSummary(loadRefreshConfig()));
   add(ROW_LINK, SP_LOCK, SI_LOCK, T(S_SET_LOCK), lockSummary());
   add(ROW_HEADER, -1, -1, T(S_SET_APPS), "");
@@ -3680,8 +3737,9 @@ static void settingsOpenPage(int page) {
   render(false);
 }
 
-// Back one page: WiFi and Background refresh pickers go back to their page, the rest to the main list.
+// Back one page: WiFi, Background refresh and Buttons' Screen when off go back to their page, the rest to the main list.
 static void settingsBack() {
+  if (settingsPage != SP_BUTTONS && btnSettingsPage(settingsPage)) return settingsOpenPage(SP_BUTTONS);
   if (settingsPage == SP_WIFI_SCAN || settingsPage == SP_WIFI_NET) return settingsOpenPage(SP_WIFI);
   if (settingsPage == SP_BRIEF_HOUR) return settingsOpenPage(SP_BRIEF);
   if (settingsPage == SP_REFRESH_FREQ || settingsPage == SP_REFRESH_START || settingsPage == SP_REFRESH_END ||
@@ -3776,6 +3834,8 @@ static void settingsTap(int y) {
   if (i < 0) return;
   ListRow r = listShown[i];
   bool changed = true;
+  if ((r.kind == ROW_RADIO || r.kind == ROW_SWITCH) && btnSettingsPage(settingsPage)) return btnSettingsTap(r);
+  if (r.kind == ROW_LINK && settingsPage == SP_BUTTONS && btnSettingsLink(r.id)) return;  // a chooser card
   switch (r.kind) {
     case ROW_BACK: return settingsBack();
     case ROW_HEADER: return;
@@ -4023,7 +4083,7 @@ static uint8_t *photoBuffer;  // BODY_H rows of four-grey pixels
 
 static void openApp(int next);
 static void fetchFor(int which, bool force);
-static void deepSleep(bool redraw = true);
+static void deepSleep(bool redraw = true, bool off = false);
 
 static int openTasks() {
   int n = 0;
@@ -4345,6 +4405,8 @@ static void drawHome() {
 
 static void goHome() {
   tapWait.on = false;
+  pickDrop();
+  okMenuOpen = false;
   screen = SCREEN_HOME;
   noteOpen = -1;
   notesTyping = false;
@@ -4438,7 +4500,7 @@ static void drawQuick() {
         value = v.c_str();
         break;
       case Q_CLEAN: label = T(S_Q_CLEAN); value = T(S_Q_FULL_REFRESH); break;
-      case Q_SLEEP: label = T(S_Q_SLEEP); value = T(S_Q_OK_WAKES); break;
+      case Q_SLEEP: label = T(S_Q_POWER); value = T(S_Q_POWER_HINT); break;
       case Q_SETTINGS: label = T(S_Q_ALL_SETTINGS); value = T(S_Q_OPEN_SETTINGS); break;
       case Q_LOCK: label = T(S_Q_LOCK); value = T(S_Q_LOCK_HINT); break;
     }
@@ -4493,7 +4555,10 @@ static void quickTap(int x, int y) {
         break;
       case Q_WIFI: reconnectAsk = true; break;
       case Q_CLEAN: render(true); return;
-      case Q_SLEEP: screen = quickFrom; deepSleep(); return;
+      case Q_SLEEP:  // Power: the OK menu, over what was on screen
+        screen = quickFrom;
+        okMenuShow();
+        return;
       case Q_SETTINGS:
         settingsPage = SP_MAIN, listPage = 0;
         openApp(APP_SETTINGS);
@@ -4547,7 +4612,8 @@ static void drawTimer() {
     }
   }
   char line[64];
-  if (timerRunning) {
+  if (timerRunning && timerNoSleepAt && millis() - timerNoSleepAt < 8000) utf8Copy(line, T(S_TIMER_NO_SLEEP), sizeof line);
+  else if (timerRunning) {
     time_t end = time(nullptr) + left;
     tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_RINGS : S_TIMER_RUNNING), localtime(&end));
   } else if (timerSay.length()) utf8Copy(line, timerSay.c_str(), sizeof line);
@@ -4567,6 +4633,19 @@ static void drawTimer() {
     textCentre(bx + w / 2, by + h / 2 + 9, &FreeSansBold12pt7b, timerButtonLabel(i));
     canvas->setTextColor(INK);
   }
+}
+
+// The Timer counts in millis(), which a sleep loses: while it runs the board
+// stays awake (the battery's sleep timer already waits for it). Asked to sleep
+// anyway (UP + DOWN held, Sleep now), it shows the Timer and says why.
+static bool timerKeepsAwake() {
+  if (!timerRunning) return false;
+  Serial.println("power: no sleep, the timer is running");
+  beep(1300, 60);
+  timerNoSleepAt = millis();
+  screen = SCREEN_APP, app = APP_TIMER;
+  render(false);
+  return true;
 }
 
 static void timerTap(int x, int y) {
@@ -4593,6 +4672,8 @@ static bool anyButtonPressed();
 
 static void timerRing() {
   timerRunning = false;
+  pickDrop();
+  okMenuOpen = false;
   time_t t = time(nullptr);
   char line[64];
   tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_UP_AT : S_TIMER_UP), localtime(&t));
@@ -6103,7 +6184,11 @@ static void logHeap(const char *step) {
 
 // ---------------------------------------------------------------- sleep
 
-static void deepSleep(bool redraw) {
+static void sleepPins(bool off);
+
+static void deepSleep(bool redraw, bool off) {
+  pickDrop();
+  okMenuOpen = false;
   lockPadClose();
   if (lockEnabled && !setupMode) lockedNow = true;  // it wakes locked: the screen it leaves says so
   sdAppsLeave();  // an installed app closes (it may save its state): it isn't kept across sleep
@@ -6124,6 +6209,29 @@ static void deepSleep(bool redraw) {
   while (digitalRead(PIN_BTN_OK) == LOW || digitalRead(PIN_BTN_UP) == LOW || digitalRead(PIN_BTN_DOWN) == LOW) delay(20);
   delay(60);
 
+  sleepPins(off);
+
+  RefreshConfig rc = loadRefreshConfig();
+  RefreshContext rctx = makeRefreshContext();
+  RefreshScreenKind rscr = currentRefreshScreen();
+  uint32_t wakeAfterS = !off && refreshScreenEligible(rc.target, rscr) ? refreshNextWakeSeconds(rc, rctx) : 0;  // off: no refreshes
+  uint32_t briefS = off ? 0 : briefNextWakeS(rc, rctx);  // Today's hour (briefapp.ino); off: not that either
+  if (briefS && (!wakeAfterS || briefS < wakeAfterS)) wakeAfterS = briefS;
+  if (wakeAfterS > 0) {
+    esp_sleep_enable_timer_wakeup((uint64_t)wakeAfterS * 1000000ULL);
+    Serial.printf("power: deep sleep, a button or timer in %lu s (fails %u, battery %d%%%s)\n",
+                  (unsigned long)wakeAfterS, (unsigned)refreshFailCount, now.percent, now.usb ? " USB" : "");
+  } else {
+    Serial.println(off ? "power: turned off, OK held turns it on" : "power: deep sleep, a button wakes");
+  }
+  gpio_deep_sleep_hold_en();
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+// The pins as a sleep leaves them: the power latch held, the panel, touch, card
+// and microphone off, and the buttons that wake it pulled up.
+static void sleepPins(bool off) {
   holdAt(PIN_POWER_HOLD, 1);
   holdAt(PIN_POWER_LOCK, 1);
   holdAt(PIN_BAT_CHG_EN, 0);  // keep charging while asleep, if USB power is there
@@ -6143,21 +6251,17 @@ static void deepSleep(bool redraw) {
     gpio_pullup_en((gpio_num_t)pin);
     gpio_hold_en((gpio_num_t)pin);
   }
-  esp_sleep_enable_ext1_wakeup_io(1ULL << PIN_BTN_OK | 1ULL << PIN_BTN_UP | 1ULL << PIN_BTN_DOWN, ESP_EXT1_WAKEUP_ANY_LOW);
+  // Turned off, only OK wakes it (and setup() wants it held); asleep, any button.
+  uint64_t wake = 1ULL << PIN_BTN_OK;
+  if (!off) wake |= 1ULL << PIN_BTN_UP | 1ULL << PIN_BTN_DOWN;
+  esp_sleep_enable_ext1_wakeup_io(wake, ESP_EXT1_WAKEUP_ANY_LOW);
+}
 
-  RefreshConfig rc = loadRefreshConfig();
-  RefreshContext rctx = makeRefreshContext();
-  RefreshScreenKind rscr = currentRefreshScreen();
-  uint32_t wakeAfterS = refreshScreenEligible(rc.target, rscr) ? refreshNextWakeSeconds(rc, rctx) : 0;
-  uint32_t briefS = briefNextWakeS(rc, rctx);  // Today's hour (briefapp.ino)
-  if (briefS && (!wakeAfterS || briefS < wakeAfterS)) wakeAfterS = briefS;
-  if (wakeAfterS > 0) {
-    esp_sleep_enable_timer_wakeup((uint64_t)wakeAfterS * 1000000ULL);
-    Serial.printf("power: deep sleep, a button or timer in %lu s (fails %u, battery %d%%%s)\n",
-                  (unsigned long)wakeAfterS, (unsigned)refreshFailCount, now.percent, now.usb ? " USB" : "");
-  } else {
-    Serial.println("power: deep sleep, a button wakes");
-  }
+// Turned off, OK woke it but was let go too soon: straight back, the screen untouched.
+static void offSleepAgain() {
+  Serial.println("power: OK let go too soon, still off");
+  rtcOff = true;
+  sleepPins(true);
   gpio_deep_sleep_hold_en();
   Serial.flush();
   esp_deep_sleep_start();
@@ -6514,9 +6618,6 @@ static void typeNote() {
   render(false);
 }
 
-// A voice note: record, show what's happening, hand the words to the AI.
-// byTouch: started from the microphone button, so a second tap stops it;
-// otherwise OK is being held and letting go stops it.
 // A voice note on its way. Speech to text and the AI run on their own task;
 // the loop finishes it (notesFinish). With a card in, the recording is kept
 // on it first: what can't go now (no WiFi, another one going out) waits
@@ -6531,7 +6632,10 @@ static bool voiceNoteSend(int16_t *pcm, size_t samples, String &say) {
   return false;
 }
 
-static void voiceNote(bool byTouch = false) {
+// A voice note: record, show what's happening, hand the words to the AI.
+// byTouch: started from the microphone button, so a second tap stops it;
+// otherwise OK is being held and letting go stops it.
+static void voiceNote(bool byTouch = false, bool fromMenu = false) {
   if (notesBusy() && !cardIn()) {  // the last one is still on the network, and this one couldn't wait on a card
     app = APP_NOTES;
     screen = SCREEN_APP;
@@ -6548,8 +6652,8 @@ static void voiceNote(bool byTouch = false) {
   voiceBusy = true;  // until the words are sorted: no update check meanwhile
   canvas->fillScreen(PAPER);
   drawBar();
-  listenHint = T(byTouch ? S_LISTEN_HINT : S_LISTEN_HINT_OK);
-  drawNotes(T(byTouch ? S_NOTE_LISTEN_TAP : S_NOTE_LISTEN_HOLD));
+  listenHint = T(fromMenu ? S_LISTEN_HINT_PRESS : byTouch ? S_LISTEN_HINT : S_LISTEN_HINT_OK);
+  drawNotes(T(fromMenu ? S_NOTE_LISTEN_PRESS : byTouch ? S_NOTE_LISTEN_TAP : S_NOTE_LISTEN_HOLD));
   show(false);
   int16_t *pcm = nullptr;
   micTapPhase = 0;
@@ -6632,8 +6736,266 @@ static int shownApp(int from, int step) {
 
 // UP / DOWN: on the home screen they move the ring; in Notes with an item
 // open, the next or previous item; else the next or previous app.
+// ---------------------------------------------------------------- the OK menu and Turn off
+
+static const uint32_t OKM_IDLE_MS = 10000;     // nothing done in the menu this long: it closes
+static const uint32_t PICK_IDLE_MS = 30000;    // Settings > Buttons' cards: longer, there's more to read
+static const uint32_t OFF_WAKE_MS = 1700;      // turned off: OK held this long after the start (about 2 s in all)
+static BtnRef okMenuTiles[BTN_MENU_MAX];       // buttons.menu as it runs here (buttons.ino), when the menu opened
+static int okMenuN;                            // how many: 1..4, then Cancel
+static int okMenuSel;                          // the ringed one, 0..okMenuN (Cancel): UP / DOWN move it, OK chooses
+static uint32_t okMenuAt;                      // millis() of the last thing done in the menu
+
+static void okMenuCard(int &cx, int &cy, int &cw, int &ch) {
+  int tw = TALL ? 206 : 250, th = 96, gap = TALL ? 14 : 22, pad = TALL ? 18 : 26;
+  cw = 2 * tw + gap + 2 * pad, ch = 64 + 2 * th + gap + 104;
+  cx = (W - cw) / 2, cy = (H - ch) / 2 + (TALL ? 20 : 8);
+}
+
+static void okMenuBox(int i, int &x, int &y, int &w, int &h) {
+  int cx, cy, cw, ch;
+  okMenuCard(cx, cy, cw, ch);
+  int tw = TALL ? 206 : 250, th = 96, gap = TALL ? 14 : 22, pad = TALL ? 18 : 26;
+  if (i < okMenuN) x = cx + pad + (i % 2) * (tw + gap), y = cy + 64 + (i / 2) * (th + gap), w = tw, h = th;
+  else w = 170, h = 44, x = cx + (cw - w) / 2, y = cy + ch - 84;
+}
+
+// A card on top of the screen: a shadow, paper, a 3 px border (the OK menu, Settings > Buttons' chooser).
+static void cardOnTop(int cx, int cy, int cw, int ch) {
+  canvas->fillRoundRect(cx + 6, cy + 6, cw, ch, 22, INK);
+  canvas->fillRoundRect(cx, cy, cw, ch, 22, PAPER);
+  for (int k = 0; k < 3; k++) canvas->drawRoundRect(cx + k, cy + k, cw - 2 * k, ch - 2 * k, 22 - k, INK);
+}
+
+// The ring around what UP / DOWN chose: `lines` lines, the outermost `off` px out.
+static void cardRing(int x, int y, int w, int h, int r, int off, int lines) {
+  for (int k = 0; k < lines; k++)
+    canvas->drawRoundRect(x - off + k, y - off + k, w + 2 * (off - k), h + 2 * (off - k), r + off - k, INK);
+}
+
+// A box with a 2 px dotted border (one that can't be chosen, or an empty tile): drawn on paper, before what's in it.
+static void dottedBox(int x, int y, int w, int h, int r = 18) {
+  canvas->drawRoundRect(x, y, w, h, r, INK);
+  canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, r - 1, INK);
+  for (int py = y; py < y + h; py++)
+    for (int px = x; px < x + w; px++)
+      if ((px / 4 + py / 4) & 1) canvas->drawPixel(px, py, PAPER);
+}
+
+// Every other pixel taken out, so what's there looks grey (faintMark() does it to a switch).
+static void faintArea(int x, int y, int w, int h) {
+  for (int py = y; py < y + h; py++)
+    for (int px = x; px < x + w; px++)
+      if ((px + py) & 1) canvas->drawPixel(px, py, PAPER);
+}
+
+// Ink and paper swapped inside a rounded box: what was drawn on paper, white on black.
+static void invertRound(int x, int y, int w, int h, int r) {
+  for (int py = y; py < y + h; py++) {
+    int dy = py < y + r ? y + r - py : py > y + h - 1 - r ? py - (y + h - 1 - r) : 0;
+    for (int px = x; px < x + w; px++) {
+      int dx = px < x + r ? x + r - px : px > x + w - 1 - r ? px - (x + w - 1 - r) : 0;
+      if (dx * dx + dy * dy <= r * r) canvas->drawPixel(px, py, canvas->getPixel(px, py) == INK ? PAPER : INK);
+    }
+  }
+}
+
+// An action's picture, about 34 px around cx, cy.
+static void actionIcon(const BtnRef &t, int cx, int cy) {
+  switch (t.kind) {
+    case BTN_MENU:  // "OK" on a key
+      canvas->drawRoundRect(cx - 16, cy - 12, 32, 24, 6, INK);
+      canvas->drawRoundRect(cx - 15, cy - 11, 30, 22, 5, INK);
+      textCentre(cx, cy + 6, &FreeSansBold9pt7b, "OK");
+      break;
+    case BTN_OFF: powerGlyph(cx, cy, 13, 3); break;
+    case BTN_SLEEP: settingsIcon(SI_SLEEP, cx, cy); break;
+    case BTN_VOICE: micGlyph(cx, cy + 4, INK); break;
+    case BTN_HOME: houseIcon(cx - 11, cy - 10); break;
+    case BTN_REFRESH: settingsIcon(SI_UPDATE, cx, cy); break;
+    case BTN_QUICK: settingsIcon(SI_APPS, cx, cy); break;
+    case BTN_LOCK: settingsIcon(SI_LOCK, cx, cy); break;
+    case BTN_APP: {
+      int a = appById(t.app);
+      if (a >= 0) appIcon(a, cx, cy, 34);
+      else  // not on this board: nine little squares, as for Apps
+        for (int i = 0; i < 9; i++) canvas->fillRect(cx - 13 + i % 3 * 10, cy - 13 + i / 3 * 10, 7, 7, INK);
+      break;
+    }
+    default: settingsIcon(SI_CHECK, cx, cy); break;  // Clean screen
+  }
+}
+
+// Edit mode's marks, top right of a tile: Turn off's padlock (it stays), the others' pencil.
+static void tilePadlock(int cx, int cy) {
+  for (int k = 0; k < 2; k++) canvas->drawCircleHelper(cx, cy - 4, 5 - k, 1 | 2, INK);
+  canvas->fillRect(cx - 5, cy - 4, 2, 5, INK);
+  canvas->fillRect(cx + 4, cy - 4, 2, 5, INK);
+  canvas->fillRoundRect(cx - 8, cy, 17, 11, 2, INK);
+}
+
+static void tilePencil(int cx, int cy) {
+  for (int k = -1; k <= 1; k++) {
+    canvas->drawLine(cx - 6 + k, cy + 2, cx + 4 + k, cy - 8, INK);
+    canvas->drawLine(cx - 2, cy + 6 + k, cx + 8, cy - 4 + k, INK);
+  }
+  canvas->drawLine(cx + 4, cy - 8, cx + 8, cy - 4, INK);
+  canvas->drawLine(cx - 6, cy + 2, cx - 8, cy + 8, INK);
+  canvas->drawLine(cx - 8, cy + 8, cx - 2, cy + 6, INK);
+}
+
+// Edit mode: the tiles really in the menu (okMenuN is one more while there's room: Add a tile).
+static int okMenuHave;
+
+static void drawOkMenu() {
+  int cx, cy, cw, ch, pad = TALL ? 18 : 26;
+  okMenuCard(cx, cy, cw, ch);
+  cardOnTop(cx, cy, cw, ch);
+  canvas->setTextColor(INK);
+  text(cx + pad, cy + 44, &FreeSansBold12pt7b, T(S_OKM_TITLE));
+  if (okMenuEdit) {
+    int room = cw - 2 * pad - textW(&FreeSansBold12pt7b, T(S_OKM_TITLE)) - 16;
+    textRight(cx + cw - pad, cy + 44, &FreeSans9pt7b, fitted(&FreeSans9pt7b, T(S_BTN_TAP_TILE), room).c_str());
+  }
+  for (int i = 0; i <= okMenuN; i++) {
+    bool cancel = i == okMenuN;
+    int x, y, w, h, r = cancel ? 22 : 18;
+    okMenuBox(i, x, y, w, h);
+    if (i == okMenuSel) cardRing(x, y, w, h, r, 7, 5);  // the ring, as on the home screen
+    canvas->drawRoundRect(x, y, w, h, r, INK);
+    canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, r - 1, INK);
+    if (cancel) {
+      textCentre(x + w / 2, y + 29, &FreeSansBold12pt7b, T(okMenuEdit ? S_KB_DONE : S_KB_CANCEL));
+      continue;
+    }
+    if (okMenuEdit && i >= okMenuHave) {  // room for one more: dotted, a plus
+      dottedBox(x, y, w, h);
+      settingsIcon(SI_ADD, x + 32, y + h / 2);
+      text(x + 60, y + h / 2 + 8, &FreeSans12pt7b, fitted(&FreeSans12pt7b, T(S_BTN_ADD_TILE), w - 70).c_str());
+      continue;
+    }
+    const BtnRef &t = okMenuTiles[i];
+    actionIcon(t, x + 32, y + h / 2 - 6);
+    bool fixed = okMenuEdit && t.kind == BTN_OFF;
+    int room = w - 70 - (okMenuEdit ? 22 : 0);
+    text(x + 60, y + h / 2 - 6, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, btnName(t), room).c_str());
+    text(x + 60, y + h / 2 + 24, &FreeSans9pt7b, fitted(&FreeSans9pt7b, fixed ? T(S_BTN_MENU_FIXED) : btnHint(t), w - 70).c_str());
+    if (fixed) tilePadlock(x + w - 22, y + 20);
+    else if (okMenuEdit) tilePencil(x + w - 24, y + 22);
+  }
+  const char *foot = T(okMenuEdit ? S_BTN_MENU_NOTE : S_OKM_KEYS);
+  textCentre(cx + cw / 2, cy + ch - 14, &FreeSans9pt7b, fitted(&FreeSans9pt7b, foot, cw - 24).c_str());
+}
+
+// Settings > Buttons > OK menu: the card in edit mode, as buttons.menu is (whether each can run here or not),
+// the ring on `sel` (-1: the first tile that can change).
+static void okMenuEditOpen(int sel) {
+  okMenuHave = btnMenuChosen(okMenuTiles);
+  okMenuN = min(okMenuHave + 1, BTN_MENU_MAX);
+  if (sel < 0) sel = okMenuTiles[0].kind == BTN_OFF && okMenuN > 1 ? 1 : 0;
+  okMenuOpen = okMenuEdit = true;
+  okMenuSel = constrain(sel, 0, okMenuN);
+  okMenuAt = millis();
+  Serial.println("screen: OK menu, to edit");
+  render(false);
+}
+
+static void okMenuShow() {
+  if (setupMode) return;
+  if (screen == SCREEN_QUICK) screen = quickFrom;
+  if (screen == SCREEN_WELCOME) screen = SCREEN_HOME;
+  okMenuN = btnMenu(okMenuTiles, true);
+  okMenuOpen = true;
+  okMenuEdit = false;
+  okMenuSel = 0;
+  okMenuAt = millis();
+  Serial.println("screen: OK menu");
+  render(false);
+}
+
+static void okMenuClose() {
+  okMenuOpen = okMenuEdit = false;
+  render(false);
+}
+
+// Turned off: the card's /poweroff.jpg if there is one (filling the screen, as a
+// full-screen photo), or the logo and how to turn it on. Then a sleep that only OK
+// held for about 2 s ends: no refreshes, and UP and DOWN don't wake it.
+static void drawOffScreen() {
+  canvas->fillScreen(PAPER);
+  canvas->setTextColor(INK);
+  if (panel && cardIn() && cardMount()) {
+    String path = String(CARD_ROOT) + "/poweroff.jpg";
+    struct stat st;
+    if (stat(path.c_str(), &st) == 0) {
+      const char *why = "";
+      if (!photoBuffer) photoBuffer = (uint8_t *)heap_caps_malloc(NW / 4 * NW, MALLOC_CAP_SPIRAM);
+      if (photoBuffer && jpegRender(path.c_str(), photoBuffer, W, H, false, &why)) return showGrey(photoBuffer, 0);
+      Serial.printf("power: %s: %s, the logo instead\n", path.c_str(), why);
+    }
+  }
+  int top = (H - 480) / 2;
+  brandDraw(BRAND_MARK_BOOT, (W - BRAND_MARK_BOOT.w) / 2, top + 75);
+  brandDraw(BRAND_WORD_BOOT, (W - BRAND_WORD_BOOT.w) / 2, top + 281);
+  String hint = fitted(&FreeSans12pt7b, T(S_OFF_HINT), W - 80);
+  int x = (W - textW(&FreeSans12pt7b, hint.c_str()) + 30) / 2;
+  powerGlyph(x - 20, top + 423, 10, 2);
+  text(x, top + 431, &FreeSans12pt7b, hint.c_str());
+  show(true);
+}
+
+// buttons.off_screen "screen": the screen stays as it was (drawn once more without the
+// menu, with the moon that says it isn't updating) instead of the logo or poweroff.jpg.
+static void turnOff() {
+  if (timerKeepsAwake()) return;
+  pickDrop();
+  okMenuOpen = false;
+  bool keep = cfg::str("buttons.off_screen") == "screen";
+  Serial.printf("power: turning off%s\n", keep ? ", the screen as it was" : "");
+  rtcOff = true;
+  if (keep) return deepSleep(true, true);
+  drawOffScreen();
+  deepSleep(false, true);
+}
+
+static void okMenuChoose(int i) {
+  if (okMenuEdit) {  // a tile: its chooser (Turn off stays); Done: the Buttons page
+    okMenuAt = millis();
+    if (i >= 0 && i < okMenuN) {
+      if (i < okMenuHave && okMenuTiles[i].kind == BTN_OFF) return beep(1300, 60);
+      return pickOpenTile(i);
+    }
+    return okMenuClose();
+  }
+  okMenuOpen = false;
+  if (i >= 0 && i < okMenuN) return btnRun(okMenuTiles[i], BTN_FROM_MENU);
+  render(false);  // Cancel
+}
+
+static void okMenuTap(int x, int y) {
+  okMenuAt = millis();
+  for (int i = 0; i <= okMenuN; i++) {
+    int bx, by, w, h;
+    okMenuBox(i, bx, by, w, h);
+    if (x >= bx && x < bx + w && y >= by && y < by + h) {
+      if (okMenuEdit) okMenuSel = i;  // the ring goes there, and comes back there
+      return okMenuChoose(i);
+    }
+  }
+  int cx, cy, cw, ch;
+  okMenuCard(cx, cy, cw, ch);
+  if (x < cx || x >= cx + cw || y < cy || y >= cy + ch) okMenuClose();  // outside the card: close
+}
+
 static void moveBy(int move) {
   if (setupMode) return;
+  if (pickOpen) return pickMove(move);
+  if (okMenuOpen) {
+    int n = okMenuN + 1;  // the tiles and Cancel
+    okMenuSel = ((okMenuSel + move) % n + n) % n;
+    okMenuAt = millis();
+    return render(false);
+  }
   if (screen == SCREEN_WELCOME) return goHome();
   if (screen == SCREEN_QUICK) return closeQuick();
   if (screen == SCREEN_HOME) return homeMove(move);
@@ -6655,6 +7017,7 @@ static void openApp(int next) {
   if (next >= APP_PKG) pkg = next - APP_PKG, next = APP_SDAPPS;  // an installed app: in the slot that hosts them
   if (pkg < 0 || pkg != sdPkgCurrent()) sdAppsLeave();         // the one open is closed first
   tapWait.on = false;
+  pickDrop();  // Settings > Buttons' cards are Settings' own
   screen = SCREEN_APP;
   noteOpen = -1;
   notesTyping = false;
@@ -6684,6 +7047,8 @@ static void swipe(int x0, int y0, int dx, int dy) {
   Serial.printf("touch: swipe from %d, %d by %d, %d\n", x0, y0, dx, dy);
   tapWait.on = false;  // a tap and then a swipe: the swipe is what was meant
   if (lockStops()) return;  // locked, or the PIN pad is up: its keys take taps only
+  if (pickOpen) return pickSwipe(dx, dy);
+  if (okMenuOpen) return okMenuClose();
   if (setupMode || screen == SCREEN_WELCOME) return;
   bool vertical = abs(dy) > abs(dx);
   if (screen == SCREEN_QUICK) {
@@ -6734,6 +7099,8 @@ static void dismissRevertNotice() {
 
 static void action() {  // OK, or a tap in the middle of the screen
   if (setupMode) return bleProvStop();  // OK leaves setup mode
+  if (pickOpen) return pickChoose();
+  if (okMenuOpen) return okMenuChoose(okMenuSel);
   if (lockPadUp) {  // OK puts the PIN pad away
     lockPadClose();
     return render(false);
@@ -6845,6 +7212,8 @@ static void tap(int x, int y) {
   if (setupMode) return setupTap(x, y);
   if (lockPadUp) return lockPadTap(x, y);
   if (lockStops()) return;
+  if (pickOpen) return pickTap(x, y);
+  if (okMenuOpen) return okMenuTap(x, y);
   if (revertNotice) return dismissRevertNotice();
   if (screen == SCREEN_WELCOME) return welcomeTap(x, y);
   if (screen == SCREEN_QUICK) return quickTap(x, y);
@@ -7294,6 +7663,10 @@ static void devCommands() {
     } else if (line == "boot preview") {  // the screen a start from off shows, without restarting (for `shot`)
       drawBoot();
       show(true);
+    } else if (line == "off preview") {  // the screen Turn off leaves (the logo, or the card's /poweroff.jpg), without turning off
+      drawOffScreen();
+    } else if (line == "okmenu") {  // the OK menu, as holding OK opens it (with the default setting)
+      okMenuShow();
     } else if (line == "demo on" || line == "demo off") {
       setDemo(line == "demo on");
     } else if (line.startsWith("lang ")) {  // lang <code>: Settings -> Language
@@ -7314,6 +7687,19 @@ static void devCommands() {
     } else if (line == "settings today") {  // Settings, its Today page (briefapp.ino)
       openApp(APP_SETTINGS);
       settingsOpenPage(SP_BRIEF);
+    } else if (line == "settings buttons") {  // Settings, its Buttons page
+      openApp(APP_SETTINGS);
+      settingsOpenPage(SP_BUTTONS);
+    } else if (line.startsWith("pick ")) {  // pick holdok|updown|menu|tile <1..4>: Settings > Buttons with a chooser card open
+      String what = line.substring(5);
+      openApp(APP_SETTINGS);
+      settingsOpenPage(SP_BUTTONS);
+      if (what.startsWith("tile ")) {
+        okMenuEditOpen(-1);
+        pickOpenTile(what.substring(5).toInt() - 1);
+      } else {
+        btnSettingsLink(what == "holdok" ? BTN_ROW_HOLD_OK : what == "updown" ? BTN_ROW_UPDOWN : BTN_ROW_MENU);
+      }
     } else if (line == "settings refresh") {  // Settings, its Background refresh page
       openApp(APP_SETTINGS);
       settingsOpenPage(SP_REFRESH);
@@ -7575,6 +7961,23 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
 
   esp_sleep_wakeup_cause_t wakeCause = esp_sleep_get_wakeup_cause();
+  // Turned off (the OK menu): OK woke it, and must stay held about 2 s from the press, or it goes
+  // back to sleep without touching the screen. Held: a tick (even with sounds off), and it starts
+  // once OK is let go, so the press isn't also taken as holding OK.
+  if (rtcOff) {
+    rtcOff = false;
+    if (wakeCause == ESP_SLEEP_WAKEUP_EXT1) {
+      uint32_t t = millis();
+      while (digitalRead(PIN_BTN_OK) == LOW && millis() - t < OFF_WAKE_MS) delay(10);
+      if (digitalRead(PIN_BTN_OK) != LOW) offSleepAgain();
+      tone(PIN_BUZZER, 2600, 40);
+      delay(50);
+      noTone(PIN_BUZZER);
+      for (t = millis(); millis() - t < 5000 && digitalRead(PIN_BTN_OK) == LOW;) delay(20);
+      delay(50);
+      Serial.println("power: turned on, OK held");
+    }
+  }
   bool timerWake = wakeCause == ESP_SLEEP_WAKEUP_TIMER;
   // DOWN alone woke it: refresh the screen quietly and sleep again, as a timer wake does.
   bool downWake = wakeCause == ESP_SLEEP_WAKEUP_EXT1 && esp_sleep_get_ext1_wakeup_status() == 1ULL << PIN_BTN_DOWN;
@@ -7814,7 +8217,17 @@ void loop() {
   if (up && down) {
     if (!bothWas) bothDownAt = millis();
     bothWas = true;
-    if (millis() - bothDownAt > 2000 && !setupMode && !lockedNow && !lockPadUp) { beep(1300, 120); deepSleep(); }
+    if (millis() - bothDownAt > 2000 && !setupMode && !lockedNow && !lockPadUp) {
+      // buttons.hold_updown, once both are let go (so that isn't a Home press too). Sleep and Turn off
+      // wait for the Timer (timerKeepsAwake()) and a note on the network (btnRun()).
+      beep(1300, 120);
+      while (digitalRead(PIN_BTN_UP) == LOW || digitalRead(PIN_BTN_DOWN) == LOW) delay(20);
+      noInterrupts();
+      upPresses = downPresses = 0;
+      interrupts();
+      bothWas = false;
+      btnRun(btnHoldUpDown(true), BTN_FROM_UPDOWN);
+    }
   } else if (!up && !down) {
     noInterrupts();
     int move = bothWas ? 0 : downPresses - upPresses;
@@ -7832,14 +8245,20 @@ void loop() {
     if (move) { beep(2600, 30); if (!lockStops()) moveBy(move); }
   }
 
-  // OK: held OK_HOLD_MS is a voice note (until it's let go); a short press is the app's action.
+  // OK: held OK_HOLD_MS is buttons.hold_ok (a voice note records until it's let go); a short press is the app's action.
+  // Down already on the first pass (held through a start, a turn-on or a quiet wake made a real one): not a hold, nor a press.
+  static bool firstPass = true;
+  if (firstPass && ok) okWas = okHeld = true, Serial.println("buttons: OK down at the start, not taken as held");
+  firstPass = false;
   if (ok && !okWas) { okDownAt = millis(); okHeld = false; }
   if (ok && !okHeld && millis() - okDownAt > OK_HOLD_MS && !setupMode) {
     okHeld = true;
     beep(2600, 40);
-    if (lockStops()) {}  // locked: no voice note, the PIN pad
+    if (lockStops()) {}  // locked: nothing but the PIN pad
+    else if (okMenuOpen || pickOpen) {}  // in the menu (or Settings > Buttons' cards) OK chooses, when it's let go
     else if (screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_LIST) recipeVoice(false);  // hold OK and say a dish
-    else voiceNote();
+    else if (screen == SCREEN_APP && app == APP_NOTES) voiceNote();  // in Notes holding OK always records
+    else btnRun(btnHoldOk(true), BTN_FROM_HOLD_OK);
     okPresses = 0;
     ok = digitalRead(PIN_BTN_OK) == LOW;
   }
@@ -7891,6 +8310,9 @@ void loop() {
   // Typed: draw it once the taps pause, so none is missed while the panel refreshes.
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
 
+  if (okMenuOpen && !pickOpen && millis() - okMenuAt > (okMenuEdit ? PICK_IDLE_MS : OKM_IDLE_MS)) okMenuClose();  // left alone: it goes away
+  if (pickOpen && millis() - pickAt > PICK_IDLE_MS) pickDrop(), render(false);  // and so does the chooser (and the card under it)
+
   // The timer: ring when it's done, and count down on its own screen.
   if (timerRunning) {
     if ((long)(timerRingsAt - millis()) <= 0) timerRing();
@@ -7900,6 +8322,7 @@ void loop() {
   // The board's photos changed (the setup app sent or deleted one): show the
   // new one if Photos is on screen, once the upload is over.
   photoStoreTick();
+  filesTick();
   static uint32_t photoGenSeen;
   if (photoStoreGen() != photoGenSeen && !photoStoreBusy()) {
     photoGenSeen = photoStoreGen();

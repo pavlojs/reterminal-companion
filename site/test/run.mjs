@@ -13,6 +13,7 @@ import {
   qrCardsFromValue, qrCardsSetValue, QR_CARDS_MAX, QR_AUTH_LABELS,
   ESSENTIALS, LANGUAGES, languageName, browserLanguage,
   toGrey, resample, adjust, dither4, pack2, unpack2, cropFor, fitSize, buildPhoto, photoFile, parsePhotoHead, photoTitle, titleFromName,
+  joinPath, parentPath, crc32Hex, pathCrumbs, lockedPath, badName, fileDestination, readerDirs, uploadCardFile, downloadCardFile,
   appGroupId, AREAS, untar, installApp, appRows, appView, hereCountry, appWhere, uploadPhoto, sha256Hex, toBase64, fromBase64, photoAreas, workSize, fullCrop, PHOTO_AREA, PHOTO_HEAD, PHOTO_KIND, PHOTO_THUMB,
 } from '../src/setup/app.js';
 import { MockDevice, MockTransport, MockSerial, CH343, parsePhoto, PHOTO_LIMITS, appPick } from '../src/setup/mock.js';
@@ -910,6 +911,182 @@ test('photos: bad requests, the 100-photo cap and a full board are refused with 
   }
   await assert.rejects(ask({ op: 'photo_begin', size: 1000, sha256: '12'.repeat(32) }), /100 photos at most/);
   await assert.rejects(ask({ op: 'photo_thumb', photo: 'ffffffff' }), /no photo/);
+});
+
+// ------------------------------------------------------------- files on the card
+function fileBytes(n, seed = 1) { const b = new Uint8Array(n); let x = seed; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) >>> 0; b[i] = x >>> 24; } return b; }
+
+test('files: paths, the locked folders, names the card can hold, where a dropped file goes', () => {
+  assert.equal(joinPath('/', 'a.txt'), '/a.txt'); assert.equal(joinPath('/books', 'a.txt'), '/books/a.txt');
+  assert.equal(parentPath('/books/Hesse'), '/books'); assert.equal(parentPath('/books'), '/'); assert.equal(parentPath('/'), '/');
+  assert.deepEqual(pathCrumbs('/books/Hesse'), [['Card', '/'], ['books', '/books'], ['Hesse', '/books/Hesse']]);
+  assert.deepEqual(pathCrumbs('/'), [['Card', '/']]);
+  assert.ok(lockedPath('/.sticky') && lockedPath('/Apps/calc') && lockedPath('/system volume information'));
+  assert.ok(!lockedPath('/') && !lockedPath('/books/apps') && !lockedPath('/apps2'));
+  assert.equal(badName('Hesse'), null); assert.equal(badName('Ελληνικά'), null);
+  for (const bad of ['', ' ', '..', 'a/b', 'a:b', 'what?', 'end.', 'end ', 'tab\t']) assert.ok(badName(bad), bad);
+  const dirs = { books: '/books', photos: '/photos' };
+  // Books go where Books reads them (its folder and two below), JPEGs to the Photos folder, the rest stays.
+  assert.equal(fileDestination('Demian.fb2', '/books/Hesse', dirs), '/books/Hesse');
+  assert.equal(fileDestination('Demian.fb2', '/books/a/b', dirs), '/books/a/b');
+  assert.equal(fileDestination('Demian.fb2', '/books/a/b/c', dirs), '/books');
+  assert.equal(fileDestination('Narziss.EPUB', '/Music', dirs), '/books');
+  assert.equal(fileDestination('Lake Bled.jpg', '/books/Hesse', dirs), '/photos');
+  assert.equal(fileDestination('Lake Bled.JPEG', '/photos', dirs), '/photos');
+  assert.equal(fileDestination('Lake Bled.jpg', '/photos/2026', dirs), '/photos');   // Photos reads its folder only
+  assert.equal(fileDestination('song.mp3', '/Music', dirs), '/Music');
+  assert.equal(fileDestination('notes.md', '/Music', dirs), '/Music');
+  assert.equal(fileDestination('picture.png', '/Music', dirs), '/Music');
+  // "ebooks" is the books' folder when there's no "books"; with neither, the apps read the card's top.
+  assert.equal(fileDestination('a.epub', '/Music', { books: '/ebooks' }), '/ebooks');
+  assert.equal(fileDestination('a.epub', '/Music', {}), '/');
+  assert.equal(fileDestination('a.jpg', '/Music', {}), '/');
+});
+
+test('files: list the card a page at a time; folders first; the locked folders say so; stat finds the readers\' folders in any case', async () => {
+  const { device, t } = serialRig({ resetOnOpen: false });
+  await t.choose(); await t.connect();
+  const c = new Client(t);
+  const info = (await c.request('info')).info;
+  assert.deepEqual(info.files, { v: 1, chunk: 3072, page: 40, card: true });
+  const top = await c.request('file_list', { path: '/' });
+  assert.deepEqual(top.entries.map((e) => e.name), ['.sticky', 'apps', 'books', 'Music', 'photos', 'notes.txt']);
+  assert.deepEqual(top.entries.filter((e) => e.locked).map((e) => e.name), ['.sticky', 'apps']);
+  assert.equal(top.entries.find((e) => e.name === 'notes.txt').size, 812);
+  assert.ok(top.card.total > top.card.free && top.card.free > 0);
+  const hesse = await c.request('file_list', { path: 'BOOKS//hesse/' });
+  assert.equal(hesse.path, '/BOOKS/hesse');   // as asked: the card matches names whatever their case assert.deepEqual(hesse.entries.map((e) => e.name), ['Siddhartha.epub', 'Steppenwolf.epub']);
+  for (let i = 0; i < 45; i++) await c.request('file_mkdir', { path: `/Music/album ${String(i).padStart(2, '0')}` });
+  const p1 = await c.request('file_list', { path: '/Music' }), p2 = await c.request('file_list', { path: '/Music', offset: 40 });
+  assert.equal(p1.total, 45); assert.equal(p1.entries.length, 40); assert.deepEqual(p2.entries.map((e) => e.name), ['album 40', 'album 41', 'album 42', 'album 43', 'album 44']);
+  assert.deepEqual(await readerDirs(c), { books: '/books', photos: '/photos' });
+  await assert.rejects(c.request('file_list', { path: '/notes.txt' }), /a file, not a folder/);
+  await assert.rejects(c.request('file_list', { path: '/books/../apps' }), /no \. or \.\./);
+  await assert.rejects(c.request('file_list', { path: '/nope' }), /No such folder/);
+  device.setCard(false);
+  await assert.rejects(c.request('file_list', { path: '/' }), /No microSD card/);
+  assert.equal((await c.request('info')).info.files.card, false);
+  await t.close();
+});
+
+test('files: new folder, delete a file or an empty folder; the board\'s own folders and a full folder are refused', async () => {
+  const device = new MockDevice({ bootMs: 50 });
+  const ask = (r) => device.handle(r);
+  await ask({ op: 'file_mkdir', path: '/books/Kafka' });
+  await assert.rejects(ask({ op: 'file_mkdir', path: '/books/kafka' }), /folder of that name already/);
+  await assert.rejects(ask({ op: 'file_mkdir', path: '/no/such' }), /isn't there/);
+  await assert.rejects(ask({ op: 'file_mkdir', path: '/apps/mine' }), /board's own folders/);
+  await assert.rejects(ask({ op: 'file_delete', path: '/.STICKY/books/library.idx' }), /board's own folders/);
+  await assert.rejects(ask({ op: 'file_delete', path: '/' }), /the card itself/);
+  await assert.rejects(ask({ op: 'file_delete', path: '/books/Hesse' }), /isn't empty/);
+  await ask({ op: 'file_delete', path: '/books/Kafka' });
+  await ask({ op: 'file_delete', path: '/notes.txt' });
+  assert.equal((await ask({ op: 'file_stat', path: '/notes.txt' })).exists, false);
+  await assert.rejects(ask({ op: 'file_delete', path: '/notes.txt' }), /No such file/);
+});
+
+test('files: upload over USB, checked; into folders not there yet; download it back', async () => {
+  const { device, t } = serialRig({ resetOnOpen: false });
+  await t.choose(); await t.connect();
+  const logs = [];
+  const c = new Client(t, { log: (d, x) => logs.push([d, x]) });
+  const bytes = fileBytes(20000), steps = [];
+  const r = await uploadCardFile(c, '/books/Hesse/Demian.fb2', bytes, { onProgress: (at, n) => steps.push([at, n]) });
+  assert.equal(r.path, '/books/Hesse/Demian.fb2'); assert.equal(r.entry.size, 20000);
+  assert.deepEqual(steps.at(-1), [20000, 20000]); assert.ok(steps.length >= 7);
+  assert.deepEqual(device.card.get('/books/hesse/demian.fb2').bytes, bytes);
+  assert.equal(device.card.get('/books/hesse/demian.fb2.part'), undefined);
+  assert.ok(!logs.some(([, x]) => x.includes('file_chunk')), 'chunks stay out of the activity log');
+  await uploadCardFile(c, '/new/deep/empty.txt', new Uint8Array(0));
+  assert.equal((await c.request('file_stat', { path: '/new/deep' })).entry.dir, true);
+  const back = await downloadCardFile(c, '/books/Hesse/Demian.fb2');
+  assert.deepEqual(back, bytes);
+  assert.deepEqual(await downloadCardFile(c, '/new/deep/empty.txt'), new Uint8Array(0));
+  await assert.rejects(downloadCardFile(c, '/books'), /a folder/);
+  await t.close();
+});
+
+test('files: upload over Bluetooth with 20-byte frames', async () => {
+  const { device, client } = rig({ mtu: 23 });
+  const t = client().t;
+  await t.choose(); await t.connect();
+  const c = new Client(t);
+  const bytes = fileBytes(7000, 3);
+  await uploadCardFile(c, '/photos/Lake Bled.jpg', bytes);
+  assert.deepEqual(device.card.get('/photos/lake bled.jpg').bytes, bytes);
+  t.close();
+});
+
+test('files: a file of that name is refused unless replaced; a damaged one is dropped', async () => {
+  const device = new MockDevice({ bootMs: 50 });
+  const c = { request: (op, args = {}) => device.handle({ op, ...args }).catch((e) => { throw Object.assign(new Error(e.message), { response: { ok: false, ...e.extra, error: e.message } }); }) };
+  const bytes = fileBytes(5000, 7);
+  await assert.rejects(uploadCardFile(c, '/notes.txt', bytes), (e) => e.exists === true);
+  assert.equal(device.card.get('/notes.txt').bytes.length, 812);
+  await uploadCardFile(c, '/notes.txt', bytes, { replace: true });
+  assert.deepEqual(device.card.get('/notes.txt').bytes, bytes);
+  await assert.rejects(uploadCardFile(c, '/x.bin', bytes, { sha256: 'ab'.repeat(32) }), /damaged/);
+  assert.equal(device.card.get('/x.bin'), undefined); assert.equal(device.card.get('/x.bin.part'), undefined);
+  await assert.rejects(uploadCardFile(c, '/apps/evil.elf', bytes), /board's own folders/);
+  await assert.rejects(uploadCardFile(c, '/books', bytes, { replace: true }), /folder of that name/);
+  device.space.cardFree = 32 * 1024;
+  await assert.rejects(uploadCardFile(c, '/big.bin', bytes), /Not enough room on the card/);
+});
+
+test('files: cut short by a restart, the same file again goes on from the part on the card', async () => {
+  const { device, t } = serialRig({ resetOnOpen: false });
+  await t.choose(); await t.connect();
+  const c = new Client(t);
+  const bytes = fileBytes(30000, 9), ctl = new AbortController();
+  let calls = 0;
+  const orig = device.handle.bind(device);
+  device.handle = async (r, via) => {   // the board restarts after the fourth chunk
+    const out = await orig(r, via);
+    if (r.op === 'file_chunk' && ++calls === 4) { device.reboot('sw'); return new Promise(() => {}); }
+    return out;
+  };
+  c.request = ((req) => (op, args, o = {}) => req.call(c, op, args, op === 'file_chunk' ? { ...o, timeout: 150 } : o))(Client.prototype.request);
+  await assert.rejects(uploadCardFile(c, '/books/Long.epub', bytes, { retries: 1 }));
+  assert.equal(device.card.get('/books/long.epub.part').bytes.length, 4 * 3072);
+  await sleep(device.bootMs + 50);
+  const froms = [];
+  const r = await uploadCardFile(c, '/books/Long.epub', bytes, { onProgress: (at, n, from) => { if (from != null) froms.push(from); } });
+  assert.deepEqual(froms, [4 * 3072]);
+  assert.equal(r.entry.size, 30000); assert.deepEqual(device.card.get('/books/long.epub').bytes, bytes);
+  // Stop drops the part.
+  await assert.rejects(uploadCardFile(c, '/books/Other.epub', bytes, { signal: ctl.signal, onProgress: (at) => { if (at > 6000) ctl.abort(); } }), { name: 'AbortError' });
+  assert.equal(device.card.get('/books/other.epub.part'), undefined); assert.equal(device.fileRecord, null);
+  void ctl; await t.close();
+});
+
+test('files: a chunk garbled on the way (another program writing to the port) is sent again', async () => {
+  const device = new MockDevice({ bootMs: 50 });
+  const c = { request: (op, args = {}) => device.handle({ op, ...args }).catch((e) => { throw Object.assign(new Error(e.message), { response: { ok: false, ...e.extra, error: e.message } }); }) };
+  const bytes = fileBytes(9000, 13);
+  let n = 0;
+  const orig = device.handle.bind(device);
+  device.handle = (r) => orig(r.op === 'file_chunk' && ++n === 2 ? { ...r, data: r.data.slice(0, 100) + '@cfg {"id":9' } : r);
+  await uploadCardFile(c, '/garbled.bin', bytes);
+  assert.equal(n, 4); assert.deepEqual(device.card.get('/garbled.bin').bytes, bytes);
+  // Four characters lost: still base64, three bytes short. The CRC-32 catches it.
+  n = 0;
+  device.handle = (r) => orig(r.op === 'file_chunk' && ++n === 2 ? { ...r, data: r.data.slice(0, 400) + r.data.slice(404) } : r);
+  await uploadCardFile(c, '/short.bin', bytes);
+  assert.equal(n, 4); assert.deepEqual(device.card.get('/short.bin').bytes, bytes);
+  assert.equal(crc32Hex(te.encode('123456789')), 'cbf43926');
+});
+
+test('files: the board let go of the upload (it went quiet): the page begins again and goes on', async () => {
+  const device = new MockDevice({ bootMs: 50 });
+  const c = { request: (op, args = {}) => device.handle({ op, ...args }).catch((e) => { throw Object.assign(new Error(e.message), { response: { ok: false, ...e.extra, error: e.message } }); }) };
+  const bytes = fileBytes(12000, 11);
+  let n = 0;
+  const orig = device.handle.bind(device);
+  device.handle = async (r) => { if (r.op === 'file_chunk' && ++n === 3) device.fileUp = null; return orig(r); };
+  const before = device.stats.fileBegins || 0;
+  await uploadCardFile(c, '/quiet.bin', bytes);
+  assert.equal(device.stats.fileBegins - before, 2);
+  assert.deepEqual(device.card.get('/quiet.bin').bytes, bytes);
 });
 
 // ------------------------------------------------------------- the files

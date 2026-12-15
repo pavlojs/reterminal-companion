@@ -38,6 +38,9 @@ enum CfgCheck : uint8_t {
   CHK_REFRESH_TGT,  // one of REFRESH_TARGETS: what background refresh updates
   CHK_QRAUTH,  // one of QR_AUTH_CODES: Guest WiFi QR security (WPA, WEP, nopass)
   CHK_QRCARDS, // QR cards: up to 6 lines, "[label |]payload"
+  CHK_BTN_ACTION,  // one action (buttons_core.h): "sleep", "app:weather"...
+  CHK_BTN_MENU,    // the OK menu's tiles: up to 4 actions, comma-separated, none twice, not "menu"
+  CHK_BTN_OFFSCR,  // one of BTN_OFF_SCREENS: what Turn off leaves on the screen
 };
 
 // The languages device.language takes (i18n.h's LANGS, in the same order;

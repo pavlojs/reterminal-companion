@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} 1.18: hold OK for a menu that turns the board off, and choose what the buttons do</title>
+<meta name="description" content="{{NAME}} 1.18 for the reTerminal Sticky: holding OK opens a menu with Turn off, Sleep, Voice note and Home; Turn off wakes only on a long OK press; Settings → Buttons chooses what the buttons do.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ecede8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1e20" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{NAME}}">
+<meta property="og:title" content="{{NAME}} 1.18: hold OK for a menu that turns the board off, and choose what the buttons do">
+<meta property="og:description" content="Hold OK for a menu: Turn off, Sleep, Voice note, Home. Turned off, the board shows the logo or your own picture, and only a long OK press turns it on again. Settings → Buttons sets what holding OK, the menu and UP + DOWN do.">
+<meta property="og:url" content="https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/">
+<meta property="og:image" content="https://stickyos.org/shots/social-home.jpg">
+<meta property="og:image:secure_url" content="https://stickyos.org/shots/social-home.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The board’s home screen with its apps">
+<meta property="article:published_time" content="2026-12-14">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{NAME}} 1.18: hold OK for a menu that turns the board off, and choose what the buttons do">
+<meta name="twitter:description" content="Hold OK for a menu: Turn off, Sleep, Voice note, Home. Turned off, the board shows the logo or your own picture, and only a long OK press turns it on again. Settings → Buttons sets what holding OK, the menu and UP + DOWN do.">
+<meta name="twitter:image" content="https://stickyos.org/shots/social-home.jpg">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../site.css">
+<link rel="alternate" type="application/atom+xml" title="{{NAME}} blog" href="https://stickyos.org/blog/feed.xml">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BlogPosting",
+   "headline": "Sticky OS 1.18: hold OK for a menu that turns the board off, and choose what the buttons do",
+   "description": "Sticky OS 1.18 for the reTerminal Sticky: holding OK opens a menu with Turn off, Sleep, Voice note and Home; Turn off wakes only on a long OK press; Settings → Buttons chooses what the buttons do.",
+   "datePublished": "2026-12-14",
+   "dateModified": "2026-12-14",
+   "image": "https://stickyos.org/shots/social-home.jpg",
+   "url": "https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/",
+   "mainEntityOfPage": "https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/",
+   "author": {
+    "@type": "Organization",
+    "@id": "https://stickyos.org/#org",
+    "name": "Sticky OS",
+    "url": "https://stickyos.org/",
+    "logo": "https://stickyos.org/brand/assets/png/sticky-os-mark-colour-512.png",
+    "sameAs": [
+     "https://github.com/Sticky-OS/sticky-os"
+    ]
+   },
+   "publisher": {
+    "@type": "Organization",
+    "@id": "https://stickyos.org/#org",
+    "name": "Sticky OS",
+    "url": "https://stickyos.org/",
+    "logo": "https://stickyos.org/brand/assets/png/sticky-os-mark-colour-512.png",
+    "sameAs": [
+     "https://github.com/Sticky-OS/sticky-os"
+    ]
+   },
+   "inLanguage": "en"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Sticky OS",
+     "item": "https://stickyos.org/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Blog",
+     "item": "https://stickyos.org/blog/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Sticky OS 1.18: hold OK for a menu that turns the board off, and choose what the buttons do",
+     "item": "https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Facts from docs/guide.md (Buttons, Turn off), firmware/sticky-os/buttons.ino and the OK menu in sticky-os.ino.
+     Pictures are the board's captures (src/shots/buttons-*.png), taken in demo mode. -->
+<a class="skip" href="#main">Skip to content</a>
+{{HEADER}}
+<main id="main">
+<article class="post">
+  <header class="post-head wrap narrow">
+    <p class="kicker"><a href="../">Blog</a> · <time datetime="2026-12-14">14 December 2026</time></p>
+    <h1>{{NAME}} 1.18: hold OK for a menu that turns the board off, and choose what the buttons do</h1>
+    <p class="lede">The board has three buttons, and people asked for more from them: a way to really turn it off, one button to sleep and wake, a shortcut to their favourite app. {{NAME}} 1.18 puts a menu behind a held OK, adds Turn off, and lets you choose what the buttons do.</p>
+  </header>
+  <div class="post-body wrap narrow">
+    <div class="shots">
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/buttons-ok-menu.png"><img src="../../shots/buttons-ok-menu.png" width="800" height="480" alt="The OK menu over the home screen: a card with four tiles, Turn off (ringed), Sleep, Voice note and Home, a Cancel button and the hint UP / DOWN choose, OK selects, tap outside to close"></a>
+        </div>
+        <figcaption>Hold OK anywhere: the OK menu</figcaption>
+      </figure>
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/buttons-off-logo.png"><img src="../../shots/buttons-off-logo.png" width="800" height="480" alt="Turned off: the Sticky OS logo and, under it, a power symbol and Off. Hold OK to turn on"></a>
+        </div>
+        <figcaption>Turned off: the logo, or your own picture</figcaption>
+      </figure>
+    </div>
+    <h2>Hold OK: the OK menu</h2>
+    <ul>
+      <li><strong>Hold OK</strong> and a card comes up over whatever is on screen, with four tiles: <em>Turn off</em>, <em>Sleep</em>, <em>Voice note</em> and <em>Home</em>. Without an OpenAI key, <em>Clean screen</em> takes the place of Voice note.</li>
+      <li><strong>UP and DOWN move the ring, OK chooses.</strong> A tap on a tile works too. A tap outside the card, Cancel, or ten seconds left alone closes it.</li>
+      <li><strong>Power</strong> in the quick settings (swipe down from the top) opens the same menu. It replaces the old Sleep now tile.</li>
+    </ul>
+    <h2>Turn off</h2>
+    <p>Sleep keeps the screen as it was and wakes on any button, and on Home, Weather and Calendar it can still refresh now and then. <strong>Turn off</strong> is for a board you put away: no refreshes, and UP and DOWN don't wake it. To turn it on, <strong>hold OK for about 2 seconds</strong> until it ticks; it comes back where it was. A short press, say from a bag, lets it sleep on with the screen untouched.</p>
+    <p>The screen shows the Sticky OS logo and how to turn it on. To show your own picture instead, put a file named <code>poweroff.jpg</code> at the top of the microSD card: a baseline JPEG, 800 × 480 (or 480 × 800 for a board held upright). It fills the screen like a full-screen photo.</p>
+    <p>A running Timer keeps the board awake: Sleep and Turn off bring up the Timer with <em>Stop the timer to sleep</em>, instead of losing it.</p>
+    <h2>Settings → Buttons</h2>
+    <div class="shots">
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/buttons-settings.png"><img src="../../shots/buttons-settings.png" width="800" height="480" loading="lazy" alt="Settings, Buttons: Hold OK set to OK menu; OK menu with Turn off, Sleep, Voice note, Home; Hold UP + DOWN set to OK menu; Screen when off set to Logo"></a>
+        </div>
+        <figcaption>Settings → Buttons</figcaption>
+      </figure>
+      <figure class="device">
+        <div class="screen">
+          <a href="../../shots/buttons-quick-power.png"><img src="../../shots/buttons-quick-power.png" width="800" height="480" loading="lazy" alt="Quick settings with six tiles: Rotation, Sound, WiFi, Clean screen, Power (Turn off or sleep) and All settings"></a>
+        </div>
+        <figcaption>Quick settings: Power opens the OK menu (the network name is made up)</figcaption>
+      </figure>
+    </div>
+    <ul>
+      <li><strong>Hold OK:</strong> the OK menu (the default), or one action straight away: Turn off, Sleep, a voice note, Home, quick settings, or open any app on the home screen, such as Weather or your calendar from inside a book.</li>
+      <li><strong>OK menu:</strong> which tiles it shows, up to four. Turn off is always one of them.</li>
+      <li><strong>Hold UP + DOWN</strong> (for 2 seconds): Sleep, as before, or any other action.</li>
+      <li><strong>Screen when off:</strong> the logo (or <code>poweroff.jpg</code>), or the screen as it was.</li>
+    </ul>
+    <p>Boards with an OpenAI key that record a voice note when OK is held keep doing so, until you choose otherwise. In Notes and the Recipes list, holding OK always records.</p>
+    <p>These ideas came from people using the board, in <a href="https://github.com/Sticky-OS/sticky-os/discussions/32" target="_blank" rel="noopener noreferrer">discussion #32</a> and <a href="https://github.com/Sticky-OS/sticky-os/discussions/74" target="_blank" rel="noopener noreferrer">#74</a>. Thank you.</p>
+    <h2 id="get">Get it</h2>
+    <p>{{NAME}} 1.18 is on <a href="https://github.com/Sticky-OS/sticky-os/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>. On a board running {{NAME}}, open Settings → Software update, tap Check now, then Install. To install it the first time, see <a href="../../#install">Install</a>. The <a href="https://github.com/Sticky-OS/sticky-os/blob/main/docs/guide.md" target="_blank" rel="noopener noreferrer">guide</a> has every detail.</p>
+    <nav class="more-posts" aria-labelledby="more-h">
+      <h2 id="more-h">More from the blog</h2>
+      <ul>
+      <li><a href="../sticky-os-1-16-screen-lock-pin-reterminal-sticky/">{{NAME}} 1.16: a screen lock with a PIN, for a board left on show</a></li>
+      <li><a href="../sticky-os-1-15-system-monitor-mac-studio-mini-pc-usage/">{{NAME}} 1.15: System Monitor, your computers’ CPU and memory on the desk</a></li>
+      <li><a href="../install-custom-firmware-reterminal-sticky/">How to install custom firmware on the reTerminal Sticky</a></li>
+      </ul>
+    </nav>
+    <p class="post-end"><a class="button" href="../../setup/">Open the setup app</a> <a href="../../#install">Install {{NAME}}</a></p>
+  </div>
+</article>
+</main>
+<footer>
+  <div class="wrap">
+    <p><span class="brand">{{NAME}}</span></p>
+    <div>
+      <p>An independent, open-source firmware for the <a href="https://stickyos.org/buy" target="_blank" rel="sponsored noopener noreferrer">Seeed reTerminal Sticky</a>. Not made or endorsed by Seeed Studio. Seeed and reTerminal are trademarks of their owners, named here only to say which board this firmware runs on.</p>
+      <p>Links to buy the board are affiliate links: if you buy through one, the project earns a commission at no cost to you.</p>
+      <p>Every screenshot is the board’s own picture, captured as drawn.</p>
+      <p><a href="https://github.com/Sticky-OS/sticky-os" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://www.youtube.com/@stickyosapp" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="../../brand/">Brand</a> · <a href="https://github.com/Sticky-OS/sticky-os/issues" target="_blank" rel="noopener noreferrer">Issues</a> · <a href="https://github.com/Sticky-OS/sticky-os/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT licence</a></p>
+      <p>Hosted on <a href="https://spacefast.com/" target="_blank" rel="noopener noreferrer">Spacefast</a>, by <a href="https://automattic.com/" target="_blank" rel="noopener noreferrer">Automattic</a>.</p>
+    </div>
+  </div>
+</footer>
+<script src="../../lightbox.js" defer></script>
+<script type="module" src="../../menu.js"></script>
+</body>
+</html>

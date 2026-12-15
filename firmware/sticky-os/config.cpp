@@ -1,5 +1,6 @@
 #include "config.h"
 #include "qr.h"
+#include "buttons_core.h"
 #include <Preferences.h>
 #include "esp_heap_caps.h"
 #ifndef CFG_HOST_TEST
@@ -64,6 +65,10 @@ static const CfgKey KEYS[] = {
   {"refresh.end_hour",    "ref_end",     CFG_INT,    false, CHK_TEXT,   0,    23,    "22",                     "End of active refresh window (0..23; equal to start: 24/7)"},
   {"refresh.target",      "ref_target",  CFG_STR,    false, CHK_REFRESH_TGT, 1, 20, "weather",                "What background refresh updates"},
   {"refresh.min_battery", "ref_minbat",  CFG_INT,    false, CHK_TEXT,   5,    50,    "15",                     "Minimum battery (%) for background refresh"},
+  {"buttons.hold_ok",     "btn_hold_ok", CFG_STR,    false, CHK_BTN_ACTION, 3, 40, "menu",                   "What holding OK does (Notes and Recipes always record)"},
+  {"buttons.menu",        "btn_menu",    CFG_STR,    false, CHK_BTN_MENU, 3,  160,   "off,sleep,voice,home",   "The OK menu's tiles, up to 4 (Turn off is always one)"},
+  {"buttons.hold_updown", "btn_updown",  CFG_STR,    false, CHK_BTN_ACTION, 3, 40, "sleep",                  "What holding UP and DOWN for 2 s does"},
+  {"buttons.off_screen",  "btn_off_scr", CFG_STR,    false, CHK_BTN_OFFSCR, 4, 6,  "logo",                   "Turned off: the logo (or poweroff.jpg), or the screen as it was"},
 };
 static const size_t N = sizeof(KEYS) / sizeof(KEYS[0]);
 
@@ -503,6 +508,16 @@ static bool checkString(const CfgKey &k, const String &v, String &err) {
     case CHK_QRAUTH:
       ok = qrValidWifiAuth(v.c_str());
       break;
+    case CHK_BTN_ACTION: ok = btnValidAction(v.c_str()); break;
+    case CHK_BTN_OFFSCR: ok = btnValidOffScreen(v.c_str()); break;
+    case CHK_BTN_MENU: {
+      char buf[96];
+      if (!btnValidMenu(v.c_str(), buf, sizeof buf)) {
+        err = buf;
+        return false;
+      }
+      return true;
+    }
     case CHK_QRCARDS: {
       char buf[96];
       if (!qrValidateCards(v.c_str(), buf, sizeof buf)) {

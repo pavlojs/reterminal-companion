@@ -21,6 +21,8 @@
 
 ## Blog
 
+- [Scan to join: a guest WiFi QR code on e-paper, for an Airbnb, a café or your own hallway](https://stickyos.org/blog/guest-wifi-qr-code-e-paper-airbnb-reterminal-sticky/)
+- [Sticky OS 1.18: hold OK for a menu that turns the board off, and choose what the buttons do](https://stickyos.org/blog/sticky-os-1-18-ok-menu-turn-off-button-settings/)
 - [Sticky OS 1.16: a screen lock with a PIN, for a board left on show](https://stickyos.org/blog/sticky-os-1-16-screen-lock-pin-reterminal-sticky/)
 - [Sticky OS 1.15: System Monitor, your computers' CPU and memory on the desk](https://stickyos.org/blog/sticky-os-1-15-system-monitor-mac-studio-mini-pc-usage/)
 - [Sticky OS 1.14: optional apps, and ClujBus is the first](https://stickyos.org/blog/sticky-os-1-14-optional-apps-clujbus/)

@@ -402,13 +402,15 @@ bool sdAppOp(const String &op, const pj::Val &doc, bool readOnly, bool &ok, Stri
   return true;
 }
 
-// The setup app's extra requests: photos (photostore.cpp), then apps.
+// The setup app's extra requests: photos (photostore.cpp), apps, the home screen, the card's files (sdfiles.ino).
 bool setupExtraOp(const String &op, const pj::Val &doc, bool readOnly, bool &ok, String &rest) {
-  return photoStoreOp(op, doc, readOnly, ok, rest) || sdAppOp(op, doc, readOnly, ok, rest) || homeOp(op, doc, readOnly, ok, rest);
+  return photoStoreOp(op, doc, readOnly, ok, rest) || sdAppOp(op, doc, readOnly, ok, rest) || homeOp(op, doc, readOnly, ok, rest) ||
+         fileOp(op, doc, readOnly, ok, rest);
 }
 void setupExtraInfo(String &s) {
   photoStoreInfo(s);
   // v 2: apps live on the board too (app_begin's size and where, app_move, app_list's storage).
   s += String(",\"apps\":{\"v\":2,\"api\":") + STICKY_API_VERSION + ",\"chunk\":" + APPUP_CHUNK + ",\"card\":" + (cardIn() ? "true" : "false") + ",\"board\":true}";
   s += ",\"home\":1";  // home_list / home_set (sdhome.ino): Show / Hide on the home screen
+  filesInfo(s);  // ,"files":{...} (sdfiles.ino)
 }

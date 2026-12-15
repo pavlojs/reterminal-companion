@@ -19,6 +19,8 @@
 //  - the board's photo store (photo_* ops): chunked uploads checked by
 //    SHA-256 and header, the 100-photo and size caps, a full disk, an
 //    upload dropped when it's aborted, restarted or goes quiet
+//  - the microSD card's files (file_* ops): listing, folders, delete, read,
+//    uploads checked by SHA-256 that go on after a restart (the part stays)
 //
 // All values here are demo data: no real networks, names or places.
 
@@ -142,6 +144,7 @@ export class MockDevice {
     this.screen = setupMode ? 'setup' : 'normal'; this.passkey = null;
     this.stats = { framesIn: 0, framesOut: 0, rejectedWrites: 0, requests: [] };
     this.photos = this.loadPhotos(); this.upload = null; this.photoTotal = PHOTO_LIMITS.total;
+    this.card = this.seedCard(); this.fileUp = null; this.fileRecord = null;   // the card's files (file_* ops)
   }
 
   // ---- photos ("LittleFS"): id -> { id, bytes: Uint8Array, entry }
@@ -165,6 +168,159 @@ export class MockDevice {
   storageInfo() { const used = this.photoUsed(); return { total: this.photoTotal, used, free: this.photoTotal - used }; }
   photoList() { return [...this.photos.values()].map((p) => p.entry).sort((a, b) => a.added - b.added || (a.id < b.id ? -1 : 1)); }
   dropUpload(why) { if (this.upload) { clearTimeout(this.upload.timer); this.upload = null; this.lastDrop = why; } }
+
+  // ---- the microSD card's files (file_* ops): its own little file system, in memory. Keys are the
+  // paths in lower case (FAT's names keep their case but match without it); values { path, dir, bytes, mtime }.
+  // The upload under way is a "<path>.part" file plus a record, as on the board, so a restart (reboot())
+  // loses only what's in memory and the same file sent again goes on from the part.
+  seedCard() {
+    const m = new Map(), t = Math.floor(Date.UTC(2026, 10, 16, 13, 2) / 1000);
+    const add = (path, size) => m.set(path.toLowerCase(), { path, dir: size == null, bytes: size == null ? null : new Uint8Array(size).fill(path.length % 251), mtime: t });
+    for (const d of ['/.sticky', '/.sticky/books', '/apps', '/books', '/books/Hesse', '/photos', '/Music']) add(d);
+    add('/books/Hesse/Siddhartha.epub', 263 * 1024); add('/books/Hesse/Steppenwolf.epub', 418 * 1024);
+    add('/books/Alice in Wonderland.epub', 190 * 1024); add('/photos/Lake.jpg', 640 * 1024);
+    add('/.sticky/books/library.idx', 2400); add('/notes.txt', 812);
+    return m;
+  }
+  cardUsed() { let n = 0; for (const f of this.card.values()) n += f.dir ? 32768 : Math.ceil(f.bytes.length / 32768) * 32768; return n; }
+  cardRoom() { const total = 32 * 1024 * MB; return { total, free: Math.max(0, Math.min(this.space.cardFree, total) - this.cardUsed()) }; }
+
+  async fileOp(r) {
+    const fail = (message, extra = {}) => Object.assign(new Error(message), { extra });
+    if (!this.space.card) throw fail('No microSD card in the board.');
+    const LOCKED = ['.sticky', 'apps', 'system volume information'];
+    const norm = (p) => {
+      if (typeof p !== 'string') throw fail('no path');
+      const parts = [];
+      for (const x of p.split('/')) {
+        if (!x) continue;
+        if (x === '.' || x === '..') throw fail('path: no . or .. in it');
+        if (/[\\:*?"<>|\x00-\x1f\x7f]/.test(x)) throw fail('path: a name can\'t hold \\ : * ? " < > | or control characters');
+        if (/[. ]$/.test(x)) throw fail('path: a name can\'t end with a dot or a space');
+        parts.push(x);
+      }
+      const out = '/' + parts.join('/');
+      if (te.encode(out).length > 240) throw fail('path: too long');
+      return out;
+    };
+    const locked = (p) => LOCKED.includes((p.split('/')[1] || '\0').toLowerCase());
+    const get = (p) => (p === '/' ? { path: '/', dir: true } : this.card.get(p.toLowerCase()));
+    const parent = (p) => p.slice(0, p.lastIndexOf('/')) || '/';
+    const kids = (p) => [...this.card.values()].filter((f) => parent(f.path).toLowerCase() === p.toLowerCase());
+    const changeable = (p) => {
+      if (p === '/') throw fail('That\'s the card itself.');
+      if (locked(p)) throw fail('That\'s one of the board\'s own folders: it can\'t be changed from here.');
+    };
+    const entry = (f) => ({ name: f.path.slice(f.path.lastIndexOf('/') + 1), dir: f.dir, ...(f.dir ? {} : { size: f.bytes.length }), mtime: f.mtime,
+      ...(locked(f.path) ? { locked: true } : {}) });
+    const now = () => Math.floor(Date.now() / 1000);
+    const put = (path, bytes) => this.card.set(path.toLowerCase(), { path: get(path)?.path || path, dir: false, bytes, mtime: now() });
+    const up = () => this.fileUp;
+    switch (r.op) {
+      case 'file_list': {
+        const p = norm(r.path), f = get(p);
+        if (!f) throw fail('No such folder on the card.');
+        if (!f.dir) throw fail('That\'s a file, not a folder.');
+        const all = kids(p).sort((a, b) => (a.dir !== b.dir ? (a.dir ? -1 : 1) : a.path.toLowerCase() < b.path.toLowerCase() ? -1 : a.path.toLowerCase() > b.path.toLowerCase() ? 1 : 0));
+        const offset = Math.max(0, r.offset | 0);
+        return { path: p, offset, total: all.length, ...(locked(p) ? { locked: true } : {}), entries: all.slice(offset, offset + 40).map(entry), card: this.cardRoom() };
+      }
+      case 'file_stat': {
+        const p = norm(r.path), f = get(p);
+        return f ? { exists: true, entry: p === '/' ? { name: '', dir: true } : entry(f) } : { exists: false };
+      }
+      case 'file_read': {
+        const p = norm(r.path), f = get(p);
+        if (!f) throw fail('No such file on the card.');
+        if (f.dir) throw fail('That\'s a folder.');
+        const len = r.len ?? 3072, off = r.offset ?? 0;
+        if (!Number.isInteger(len) || len < 1 || len > 3072) throw fail('len: 1 to 3072');
+        if (!Number.isInteger(off) || off < 0 || off > f.bytes.length) throw fail('offset: past the end of the file');
+        return { size: f.bytes.length, data: b64(f.bytes.subarray(off, off + len)) };
+      }
+      case 'file_mkdir': {
+        const p = norm(r.path); changeable(p);
+        if (!get(parent(p))?.dir) throw fail('The folder it would go in isn\'t there.');
+        if (get(p)) throw fail(get(p).dir ? 'There is a folder of that name already.' : 'There is a file of that name already.');
+        this.card.set(p.toLowerCase(), { path: p, dir: true, bytes: null, mtime: now() });
+        return {};
+      }
+      case 'file_delete': {
+        const p = norm(r.path); changeable(p);
+        const f = get(p);
+        if (!f) throw fail('No such file or folder on the card.');
+        if (f.dir && kids(p).length) throw fail('The folder isn\'t empty: delete what\'s in it first.');
+        if (up() && p.toLowerCase() === (up().path + '.part').toLowerCase()) this.fileUp = null;
+        this.card.delete(p.toLowerCase());
+        return { card: this.cardRoom() };
+      }
+      case 'file_begin': {
+        const p = norm(r.path); changeable(p);
+        this.fileUp = null;
+        if (!Number.isInteger(r.size) || r.size < 0 || r.size > 0x7fffffff) throw fail('size: 0 to 2147483647 bytes');
+        if (typeof r.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(r.sha256)) throw fail('sha256: 64 hex digits');
+        const sha = r.sha256.toLowerCase(), f = get(p);
+        if (f?.dir) throw fail('There is a folder of that name.');
+        if (f && !r.replace) throw fail('There is a file of that name already.', { exists: true });
+        let at = '';
+        for (const x of p.split('/').slice(1, -1)) {   // the folders it goes in
+          at += '/' + x;
+          const d = get(at);
+          if (d && !d.dir) throw fail(`A file is in the way: ${at}`);
+          if (!d) this.card.set(at.toLowerCase(), { path: at, dir: true, bytes: null, mtime: now() });
+        }
+        const rec = this.fileRecord, part = get(p + '.part');
+        let next = 0;
+        if (rec && rec.path === p && rec.size === r.size && rec.sha === sha && part && part.bytes.length <= r.size) next = part.bytes.length;
+        else {
+          if (rec && rec.path !== p) this.card.delete((rec.path + '.part').toLowerCase());
+          this.card.delete((p + '.part').toLowerCase());
+          const free = this.cardRoom().free;
+          if (r.size + 64 * 1024 > free) throw fail(`Not enough room on the card: ${Math.floor(free / 1024)} KB free, this file needs ${Math.floor((r.size + 64 * 1024) / 1024)} KB.`);
+          this.fileRecord = { path: p, size: r.size, sha };
+          put(p + '.part', new Uint8Array(0));
+        }
+        this.fileUp = { path: p, size: r.size, sha, replace: !!r.replace };
+        this.stats.fileBegins = (this.stats.fileBegins || 0) + 1;
+        return { chunk: 3072, next };
+      }
+      case 'file_chunk': {
+        const u = up(); if (!u) throw fail('no upload on: start with file_begin');
+        const part = get(u.path + '.part'), got = part.bytes.length;
+        let bytes;
+        try { bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)); } catch { bytes = null; }
+        if (!bytes || !bytes.length || bytes.length > 3072) throw fail('data: base64 of 1 to 3072 bytes', { next: got });
+        if (typeof r.crc === 'string' && parseInt(r.crc, 16) !== crc32(bytes)) throw fail('data: damaged on the way (CRC-32)', { next: got });
+        if (r.offset !== got) throw fail(`expected offset ${got}`, { next: got });
+        if (bytes.length > u.size - got) throw fail('more data than the size given', { next: got });
+        const grown = new Uint8Array(got + bytes.length); grown.set(part.bytes); grown.set(bytes, got);
+        part.bytes = grown;
+        return { next: grown.length };
+      }
+      case 'file_end': {
+        const u = up(); if (!u) throw fail('no upload on');
+        const part = get(u.path + '.part');
+        if (part.bytes.length !== u.size) throw fail(`only ${part.bytes.length} of ${u.size} bytes came`);
+        this.fileUp = null;
+        if (await sha256hex(part.bytes) !== u.sha) {
+          this.card.delete((u.path + '.part').toLowerCase()); this.fileRecord = null;
+          throw fail('The file arrived damaged (its SHA-256 differs). Try again.');
+        }
+        if (get(u.path)?.dir) throw fail('There is a folder of that name.');
+        this.card.delete((u.path + '.part').toLowerCase());
+        put(u.path, part.bytes);
+        this.fileRecord = null;
+        return { path: u.path, entry: entry(get(u.path)), card: this.cardRoom() };
+      }
+      case 'file_abort': {
+        const rec = this.fileRecord, was = !!(up() || rec);
+        if (rec) this.card.delete((rec.path + '.part').toLowerCase());
+        this.fileUp = null; this.fileRecord = null;
+        return { aborted: was };
+      }
+      default: return null;
+    }
+  }
 
   // ---- installed apps: id -> { id, name, version, ok, state, where, bytes }
   // The demo board takes packages as the real one does, file by file, and puts
@@ -372,6 +528,7 @@ export class MockDevice {
       pending: this.dirty,
       storage: this.storageInfo(),
       apps: { v: 2, api: 2, chunk: 3072, card: this.space.card, board: true },
+      files: { v: 1, chunk: 3072, page: 40, card: this.space.card },
       home: 1,
       photos: { v: 2, count: this.photos.size, max: PHOTO_LIMITS.max, max_bytes: PHOTO_LIMITS.maxBytes, chunk: PHOTO_LIMITS.chunk,
         landscape: PHOTO_LIMITS.landscape, portrait: PHOTO_LIMITS.portrait, full: PHOTO_LIMITS.full },
@@ -459,7 +616,7 @@ export class MockDevice {
         setTimeout(() => this.reboot('sw', { setup: false }), 300);
         return { restart: true };
       default: {
-        const out = r.op?.startsWith('photo_') ? await this.photoOp(r) : r.op?.startsWith('app_') ? this.appOp(r) : r.op?.startsWith('home_') ? this.homeOp(r) : null;
+        const out = r.op?.startsWith('photo_') ? await this.photoOp(r) : r.op?.startsWith('file_') ? await this.fileOp(r) : r.op?.startsWith('app_') ? this.appOp(r) : r.op?.startsWith('home_') ? this.homeOp(r) : null;
         if (out) return out;
         throw new Error(`unknown op ${r.op}`);
       }
@@ -531,6 +688,7 @@ export class MockDevice {
   reboot(source = 'sw', { setup } = {}) {
     this.booting = true; this.setScreen('restarting');
     this.dropUpload('restart');
+    this.fileUp = null;   // the card's upload: only its part and record are left
     const l = this.link; this.link = null; this.resetRx();
     l?._dropped();
     for (const f of this.hooks.reboot) f(source);
@@ -794,6 +952,11 @@ function photoEntry(id, bytes, head) {
   return { id, title: head.title, bytes: bytes.length, w: p.w, h: p.h, orient: p.orient ? 'portrait' : 'landscape', added: head.added };
 }
 
+function crc32(bytes) {
+  let c = ~0;
+  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
+  return (~c) >>> 0;
+}
 function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
 
 async function sha256hex(bytes) {

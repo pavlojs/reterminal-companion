@@ -473,8 +473,6 @@ S(S_Q_WIFI, "WiFi")
 S(S_Q_TAP_CONNECT, "Tap to connect")
 S(S_Q_CLEAN, "Clean screen")
 S(S_Q_FULL_REFRESH, "Full refresh")
-S(S_Q_SLEEP, "Sleep now")
-S(S_Q_OK_WAKES, "OK wakes it")
 S(S_Q_ALL_SETTINGS, "All settings")
 S(S_Q_OPEN_SETTINGS, "Open Settings")
 S(S_Q_CLOSE, "Swipe up, or press OK, to close")
@@ -484,6 +482,47 @@ S(S_TIMER_STOP, "Stop")
 S(S_TIMER_HOUR, "1 hour")
 S(S_TIMER_RINGS, "Rings at %H:%M")  // a time format
 S(S_TIMER_RUNNING, "Running")
+S(S_SET_HOLD_OK, "Hold OK")  // Settings row and page title: what holding the OK button does
+S(S_HOLD_OK_NOTE, "In Notes and Recipes, holding OK always records.")
+S(S_SET_BUTTONS, "Buttons")  // Settings row and page title: what the buttons do
+S(S_BTN_SUMMARY, "Hold OK: %s")  // its summary: what holding OK does (an action's name)
+S(S_BTN_UPDOWN, "Hold UP + DOWN")  // Settings > Buttons: what holding both for 2 s does
+S(S_BTN_OFF_SCREEN, "Screen when off")  // Settings > Buttons: what Turn off leaves on the screen
+S(S_BTN_OFF_LOGO, "Logo")
+S(S_BTN_OFF_LOGO_HINT, "The logo, or poweroff.jpg from the card")
+S(S_BTN_OFF_KEEP, "As it was")
+S(S_BTN_OFF_KEEP_HINT, "What was on the screen stays")
+S(S_BTN_MENU_HINT, "Choose from its tiles")  // the OK menu as an action, under its name
+S(S_BTN_REFRESH_HINT, "Fetches the app's data again")  // Refresh as an action
+S(S_BTN_QUICK_HINT, "Rotation, sound, WiFi and more")  // Quick settings as an action
+S(S_BTN_APP_HINT, "Opens the app")  // an app as an action
+S(S_BTN_WHY_LOCK, "Turn on the screen lock first")  // why an action can't be chosen
+S(S_BTN_WHY_VOICE, "Needs an OpenAI key and Notes on Home")
+S(S_BTN_WHY_HIDDEN, "Not on the home screen")
+S(S_BTN_MENU_FIXED, "Always in the menu")  // Turn off, in the OK menu picker
+S(S_BTN_MENU_NOTE, "Up to 4 tiles. Turn off is always one of them.")
+S(S_OKM_TITLE, "OK menu")  // the card that holding OK opens, bold 12pt
+S(S_OKM_OFF, "Turn off")  // menu tile, bold 12pt, about 150 px
+S(S_OKM_OFF_HINT, "Hold OK to turn on")  // under it, 9pt, about 150 px
+S(S_OKM_SLEEP, "Sleep")
+S(S_OKM_SLEEP_HINT, "Any button wakes it")
+S(S_OKM_VOICE, "Voice note")
+S(S_OKM_VOICE_HINT, "Speak, OK to stop")
+S(S_OKM_HOME, "Home")
+S(S_OKM_HOME_HINT, "The home screen")
+S(S_OKM_KEYS, "UP / DOWN choose, OK selects, tap outside to close")  // 9pt, under the menu
+S(S_BTN_APPS, "Apps")  // Settings > Buttons chooser: the chip that opens the apps on Home, and their page's title, bold 12pt, ~200 px
+S(S_BTN_NO_TILE, "No tile")  // the chooser for one OK menu tile: take it away, bold 12pt, ~250 px
+S(S_BTN_ADD_TILE, "Add a tile")  // the OK menu card in edit mode: an empty tile, 12pt, ~130 px (portrait)
+S(S_BTN_TILE, "OK menu, tile %d")  // the chooser's title for one tile (1..4), bold 12pt, ~500 px
+S(S_BTN_TAP_TILE, "tap a tile to change it")  // the OK menu card in edit mode, top right, 9pt, ~220 px (portrait)
+S(S_BTN_SWAPS, "In tile %d now: choosing it swaps the two")  // footer when the ringed action is in another tile, 9pt
+S(S_OFF_HINT, "Off. Hold OK to turn on")  // the screen left when turned off, 12pt
+S(S_Q_POWER, "Power")  // quick settings tile: opens the OK menu
+S(S_Q_POWER_HINT, "Turn off or sleep")
+S(S_LISTEN_HINT_PRESS, "Speak now|tap or press OK to stop")  // the Listening card: two short parts
+S(S_NOTE_LISTEN_PRESS, "Listening... tap or press OK when you're done.")
+S(S_TIMER_NO_SLEEP, "Stop the timer to sleep")  // UP + DOWN or Sleep now while the timer runs
 S(S_TIMER_TAP, "Tap a length to start")
 S(S_TIMER_STOPPED, "Stopped")
 S(S_TIMER_UP_AT, "Time's up (%H:%M)")  // a time format
