@@ -3967,7 +3967,8 @@ static void drawAboutCompanion(int top, int h) {
   int x = LIST_LEFT + 4, qr = 220;  // the code's square, its quiet zone included
   int qx = TALL ? (W - qr) / 2 : W - qr - 24, width = TALL ? W - 2 * x : qx - x - 16;
   int y = top + 50;
-  text(x, y, &FreeSansBold24pt7b, "Companion");
+  brandDraw(COMPANION_MARK_ABOUT, x, y - 43);  // the mark, its middle level with the name's capitals
+  text(x + COMPANION_MARK_ABOUT.w + 14, y, &FreeSansBold24pt7b, "Companion");
   y += 44;
   for (const String &l : wrapped(&FreeSans12pt7b, T(S_ABOUT_COMPANION), width)) {
     text(x, y, &FreeSans12pt7b, l.c_str());
