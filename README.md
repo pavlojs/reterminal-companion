@@ -46,4 +46,4 @@ If something looks wrong, open an issue.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Sticky OS is by its authors ([Sticky-OS/sticky-os](https://github.com/Sticky-OS/sticky-os), MIT). The screen and touch drivers come from Seeed's open-source examples, and the rules of several games from [CrossPlay](https://github.com/ma-r-s/crossplay), both MIT. Not made by or affiliated with Seeed Studio or the Sticky OS project.
+MIT, see [LICENSE](LICENSE). Sticky OS is by its authors ([Sticky-OS/sticky-os](https://github.com/Sticky-OS/sticky-os), MIT). The screen and touch drivers come from Seeed's open-source examples, and the rules of several games from [CrossPlay](https://github.com/ma-r-s/crossplay), both MIT. Every third-party part of the firmware, with its licence, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not made by or affiliated with Seeed Studio or the Sticky OS project.

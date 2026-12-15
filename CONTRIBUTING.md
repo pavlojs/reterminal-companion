@@ -388,3 +388,8 @@ square's side is s, a rectangle's length and width l and w.
 ## Licence
 
 By contributing you agree that your work is released under the [MIT licence](LICENSE).
+
+A change that brings in code, fonts or pictures from elsewhere, or moves the Arduino core, ESP-IDF,
+the toolchain or a library to another version, updates [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The build's linker map (`firmware/sticky-os/build/sticky-os.ino.map`) shows which libraries end up in
+the firmware.
