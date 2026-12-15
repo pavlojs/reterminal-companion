@@ -35,6 +35,8 @@ bool fetchInflux(CalList &out, String &error) {
       " |> pivot(rowKey: [\"slot\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
       " |> group() |> filter(fn: (r) => r.title != \"\") |> sort(columns: [\"start\"])";
   static const char *const COLS[] = {"title", "where", "start", "end", "all_day"};
+  NetTlsClient tls;  // for an https:// URL: your own CA (mqtt.ca) when it's set, else the public ones
+  NetPlainClient plain;  // both before the HTTPClient: they must outlive it (net.h)
   HTTPClient http;
   http.setTimeout(10000);
   http.setConnectTimeout(NET_CONNECT_MS);
@@ -42,7 +44,6 @@ bool fetchInflux(CalList &out, String &error) {
   if (!influxConfigured()) return error = T(S_N_INFLUX_NONE), false;
   while (url.endsWith("/")) url.remove(url.length() - 1);
   url += "/api/v2/query?org=" + cfg::str("influx.org");
-  WiFiClientSecure tls;  // for an https:// URL: your own CA (mqtt.ca) when it's set, else the public ones
   bool ok;
   NetTls *use = nullptr;
   if (url.startsWith("https://")) {
@@ -51,7 +52,7 @@ bool fetchInflux(CalList &out, String &error) {
     tls.setTimeout(10000);
     ok = http.begin(tls, url);
   } else {
-    ok = http.begin(url);
+    ok = http.begin(plain, url);
   }
   std::unique_ptr<NetTls> held(use);
   if (!ok) return error = T(S_N_INFLUX_BAD_ADDRESS), false;

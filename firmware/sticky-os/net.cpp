@@ -111,6 +111,27 @@ bool telemetryConfigured() { return cfg::flag("telemetry.enabled") && cfg::str("
 
 static String ownCa;  // setCACert keeps the pointer: loaded once in netBegin(), kept as long as the board runs
 
+int NetPlainClient::read() {
+  int c = NetworkClient::read();
+  if (c < 0) delay(1);  // nothing yet: let the idle task run
+  return c;
+}
+int NetPlainClient::available() {
+  int n = NetworkClient::available();
+  if (n <= 0) delay(1);
+  return n;
+}
+int NetTlsClient::read() {
+  int c = NetworkClientSecure::read();
+  if (c < 0) delay(1);
+  return c;
+}
+int NetTlsClient::available() {
+  int n = NetworkClientSecure::available();
+  if (n <= 0) delay(1);
+  return n;
+}
+
 void netTrust(WiFiClientSecure &tls, bool own) {
   if (own && ownCa.length()) tls.setCACert(ownCa.c_str());
   else tls.setCACertBundle(caBundleStart, caBundleEnd - caBundleStart);
@@ -572,10 +593,11 @@ bool weatherLocate() {
   }
   if (!fixed && !cfg::flag("weather.locate")) return true;
   if (!netUp()) return false;
+  NetPlainClient plain;  // before the HTTPClient: it must outlive it (net.h)
   HTTPClient http;
   http.setTimeout(6000);
   http.setConnectTimeout(NET_CONNECT_MS);
-  if (!http.begin("http://ip-api.com/json/?fields=status,city,lat,lon")) return false;
+  if (!http.begin(plain, "http://ip-api.com/json/?fields=status,city,lat,lon")) return false;
   int status = http.GET();
   String body;
   if (status == 200 && !netReadBody(http, body, 2048)) status = -200;
@@ -608,7 +630,7 @@ bool fetchWeather(Weather &w, String &error, bool home) {
   const char *lat = home ? homeLat : latitude, *lon = home ? homeLon : longitude;
   if (!netUp() || !lat[0] || !lon[0]) return error = T(S_N_NO_WIFI), false;
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   tls.setCACert(LETSENCRYPT_CA);  // api.open-meteo.com is on Let's Encrypt
   tls.setHandshakeTimeout(NET_HANDSHAKE_S);
   tls.setTimeout(10000);          // or body reads stop after the stream's 1 s default
@@ -683,7 +705,7 @@ bool busNeedsKey(const char *code) {
 // One https GET for the Bus app into `body`: the status (200: read whole).
 static int busGet(const String &url, String &body, size_t max, bool tapi) {
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   netTrust(tls, false);
   tls.setTimeout(15000);
   HTTPClient http;
@@ -838,7 +860,7 @@ bool fetchHourly(long date, HourlyDay &out, String &error, bool home) {
   const char *lat = home ? homeLat : latitude, *lon = home ? homeLon : longitude;
   if (!netUp() || !lat[0] || !lon[0]) return error = T(S_N_NO_WIFI), false;
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   tls.setCACert(LETSENCRYPT_CA);  // api.open-meteo.com, as fetchWeather
   tls.setHandshakeTimeout(NET_HANDSHAKE_S);
   tls.setTimeout(10000);
@@ -909,8 +931,8 @@ bool fetchBriefText(String &text, String &error) {
   int from = url.indexOf("//") + 2, slash = url.indexOf('/', from), at = url.indexOf('@', from);
   bool login = at >= 0 && (slash < 0 || at < slash);
   bool https = url.startsWith("https://");
-  WiFiClientSecure tls;
-  WiFiClient plain;
+  NetTlsClient tls;
+  NetPlainClient plain;
   std::unique_ptr<NetTls> use;
   if (https) {
     netTrust(tls, true);  // your own CA (mqtt.ca) when it's set, else the public ones; and the 8 s handshake
@@ -953,8 +975,8 @@ bool fetchBriefText(String &text, String &error) {
 // Every wait is bounded: the TCP connect 4 s, the TLS handshake 8 s, the
 // broker's answer (CONNACK) 5 s. `why` says what failed, for the screen.
 struct Broker {
-  WiFiClientSecure tls;
-  WiFiClient plain;
+  NetTlsClient tls;
+  NetPlainClient plain;
   PubSubClient mqtt;
   String host;  // PubSubClient keeps the pointer
   String why;

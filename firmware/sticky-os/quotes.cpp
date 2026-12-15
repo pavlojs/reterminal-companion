@@ -137,7 +137,7 @@ uint8_t fetchQuote(bool today, Quote &q, String &error) {
   error = "";
   if (!netUp()) return error = T(S_N_NO_WIFI), QUOTE_FAILED;
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   netTrust(tls, false);  // the public CAs (zenquotes.io is on Let's Encrypt), and the 8 s handshake
   tls.setTimeout(10000);
   HTTPClient http;

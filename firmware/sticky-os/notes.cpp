@@ -262,7 +262,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
   reply = "";
   if (cancelled) return -1;
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   bool relay = viaRelay(), test = testHost.length() > 0;
   netTrust(tls, relay);  // and the 8 s handshake
   if (test) tls.setInsecure();
@@ -326,7 +326,7 @@ static const int SPEND_KEYS_PAGE = 100;  // keys in a page of /v1/keys (OpenRout
 static int serviceGet(const String &path, const String &key, String &reply, size_t max) {
   reply = "";
   NetTls use;
-  WiFiClientSecure tls;
+  NetTlsClient tls;
   bool test = testHost.length() > 0;
   netTrust(tls, false);  // and the 8 s handshake
   if (test) tls.setInsecure();

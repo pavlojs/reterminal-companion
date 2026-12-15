@@ -136,6 +136,30 @@ struct NetTls {
 int netTlsPeak();                 // the most open at once since the last call (then reset)
 uint32_t netTlsLowestBlock();     // the smallest largest-free-internal-block seen as one opened (then reset)
 
+// The clients every request and the broker use. They give the CPU away while
+// they wait: HTTPClient reads a chunked reply's lines through
+// Stream::timedRead, and PubSubClient waits for the broker's answer on
+// available(), both asking again and again until data comes or the timeout
+// passes. On core 0 a wait of more than 5 s (an AI writing a long answer)
+// kept the idle task off the CPU, and the task watchdog restarted the board.
+// These wait 1 ms after each empty answer.
+// Declare one before the HTTPClient that uses it: end() can leave the
+// HTTPClient holding the client (to reuse the connection), and its
+// destructor stops it then; a client gone by that time takes another
+// connection's buffers with it.
+class NetPlainClient : public NetworkClient {
+ public:
+  using NetworkClient::read;
+  int read() override;
+  int available() override;
+};
+class NetTlsClient : public NetworkClientSecure {
+ public:
+  using NetworkClientSecure::read;
+  int read() override;
+  int available() override;
+};
+
 // TLS for a connection: `own` servers (the broker, the relay, InfluxDB) are
 // checked against your own CA when mqtt.ca is set; everything else, and
 // your own servers without it, against ESP-IDF's public CA bundle.
