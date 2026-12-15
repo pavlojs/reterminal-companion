@@ -12,6 +12,7 @@ A companion firmware for the [Seeed reTerminal Sticky](https://www.seeedstudio.c
 - **Weather at home and away.** With your place set, the board shows it on its home WiFi and, on any other network such as a phone's hotspot, the town found from its internet address, with how far that is from home; a swipe in Weather shows home.
 - **A page in a browser.** *Settings → Page in a browser* serves, while that screen is open and behind a 6-digit code shown on it, the notes (tick, edit, add, download as Markdown) and the books on the card (send from a computer, filed under each book's author and title; delete).
 - **Today, by itself every morning.** At its hour (7:00 unless changed), from any screen and even from sleep, the board puts the day on one screen: the weather with the hours of rain, today's events and the open tasks. Optionally, a sentence from the AI about the day (`today.ai`, off unless turned on) and a text from your own address (`today.url`), such as an n8n flow's.
+- **Its own name and screens.** The board starts and turns off with Companion's mark and name, small under them that it's based on Sticky OS. *About* opens on Companion, keeps Sticky OS's own page and lists every source the firmware uses, with its licence.
 
 Everything Sticky OS already does is described in its [guide](docs/guide.md).
 
