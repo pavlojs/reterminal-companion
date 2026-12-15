@@ -249,10 +249,10 @@ static const struct {
                "the model that sorts notes: one short request, about what sorting a note costs. Off: Today sends "
                "nothing to the AI."},
   {"today.url", "Optional. Each time Today is made, the board fetches this address and shows the text it returns: "
-                "plain text, or JSON with a \"text\" string, such as an n8n flow's Respond to Webhook or a script of "
-                "your own. At most 4 KB. https:// is checked against your own CA when one is set (MQTT), else the "
-                "public ones; use http:// only on your own network. Kept as secret as a key, since such an address "
-                "often carries one."},
+                "plain text, or JSON with a \"text\" string, which is how an n8n flow answers (the guide's Today section "
+                "shows how). At most 4 KB, within 10 seconds. https:// is checked against your own CA when one is set "
+                "(MQTT), else the public ones; use http:// only on your own network. Kept as secret as a key, since such "
+                "an address often carries one."},
 };
 
 namespace cfg {
